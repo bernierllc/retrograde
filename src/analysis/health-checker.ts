@@ -1,6 +1,6 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import type { ExtractedToken } from '../types/tokens';
+import type { ExtractedToken, TokenValue } from '../types/tokens';
 
 /** Files we search for token usage. */
 const SEARCHABLE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.css', '.scss'];
@@ -131,7 +131,7 @@ function categorizeTokens(tokens: ExtractedToken[]): {
       token.context?.toLowerCase().includes('definition') ||
       token.context?.toLowerCase().includes('declaration') ||
       token.context?.toLowerCase().includes('variable') ||
-      (token.value && typeof token.value === 'string' && !token.value.startsWith('$') && !token.value.startsWith('{'));
+      !isReferenceValue(token.value);
 
     if (isDefinition) {
       definitions.push(token);
@@ -141,6 +141,27 @@ function categorizeTokens(tokens: ExtractedToken[]): {
   }
 
   return { definitions, references };
+}
+
+/**
+ * Does this value point at another token rather than carry one?
+ *
+ * Only a string that names another token is a reference. Numbers are concrete
+ * values: `16` and `0` are definitions, and treating them as references
+ * reported every numeric and zero-valued token as an undefined reference.
+ */
+function isReferenceValue(value: TokenValue | undefined): boolean {
+  if (typeof value === 'number') return false;
+  if (typeof value !== 'string') return true; // Unknown value - not a definition.
+
+  const trimmed = value.trim();
+  return (
+    trimmed === '' ||
+    trimmed.startsWith('$') || // SCSS
+    trimmed.startsWith('@') || // Less
+    trimmed.startsWith('{') || // Design-token alias, e.g. {color.brand}
+    trimmed.startsWith('var(') // CSS custom property
+  );
 }
 
 /**

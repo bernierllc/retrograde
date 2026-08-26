@@ -2,7 +2,7 @@ import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import { analyzeDesignSystemHealth } from './health-checker';
-import type { ExtractedToken } from '../types/tokens';
+import type { ExtractedToken, TokenType, TokenValue } from '../types/tokens';
 
 // Real files on a real temp dir - the location search reads the filesystem, so
 // mocking fs would only test the mock.
@@ -26,15 +26,20 @@ describe('analyzeDesignSystemHealth', () => {
   const reference = (name: string, file: string): ExtractedToken => ({
     name,
     value: `$${name}`, // A value starting with $ makes this a reference, not a definition.
-    type: 'other',
+    type: 'color',
     file,
     line: 1,
   });
 
-  const definition = (name: string, value: string, file: string): ExtractedToken => ({
+  const definition = (
+    name: string,
+    value: TokenValue,
+    file: string,
+    type: TokenType = 'color'
+  ): ExtractedToken => ({
     name,
     value,
-    type: 'other',
+    type,
     file,
     line: 1,
   });
@@ -133,5 +138,135 @@ describe('analyzeDesignSystemHealth', () => {
     expect(report.undefinedTokens[0].locations).toEqual([
       { file: 'src/button.css', line: 1, context: '' },
     ]);
+  });
+  it('treats numeric and zero values as definitions, not references', async () => {
+    // Regression: the value check required a string, so `16` and `0` were
+    // classified as references and reported as undefined tokens.
+    const report = await analyzeDesignSystemHealth(
+      [
+        definition('spacing-md', 16, 'src/theme.ts', 'spacing'),
+        definition('opacity-none', 0, 'src/theme.ts', 'opacity'),
+        reference('spacing-md', 'src/card.css'),
+        reference('opacity-none', 'src/card.css'),
+      ],
+      projectPath
+    );
+
+    expect(report.summary.definitions).toBe(2);
+    expect(report.summary.undefinedCount).toBe(0);
+    expect(report.summary.orphanedCount).toBe(0);
+  });
+
+  it('matches an SCSS definition against a CSS custom-property reference', async () => {
+    await write('src/_tokens.scss', '$brand-blue: #0000ff;\n');
+    await write('src/button.css', '.a { color: var(--brand-blue); }\n');
+
+    const report = await analyzeDesignSystemHealth(
+      [
+        definition('$brand-blue', '#0000ff', 'src/_tokens.scss'),
+        reference('--brand-blue', 'src/button.css'),
+      ],
+      projectPath
+    );
+
+    // Normalization strips the `$` and `--` prefixes, so these are one token.
+    expect(report.summary.undefinedCount).toBe(0);
+    expect(report.summary.orphanedCount).toBe(0);
+  });
+
+  it('reports a theme-object alias whose target is missing as undefined', async () => {
+    await write('src/theme.ts', "export const theme = { accent: '{color.brand}' };\n");
+
+    const report = await analyzeDesignSystemHealth(
+      [definition('accent', '{color.brand}', 'src/theme.ts')],
+      projectPath
+    );
+
+    // A `{...}` value points at another token, so this is a reference.
+    expect(report.summary.references).toBe(1);
+    expect(report.undefinedTokens.map((t) => t.token)).toEqual(['accent']);
+  });
+
+  it('reports a renamed definition as orphaned and its old name as undefined', async () => {
+    await write('src/theme.css', ':root { --brand-primary: #00f; }\n');
+    await write('src/button.css', '.a { color: var(--brand-blue); }\n');
+
+    const report = await analyzeDesignSystemHealth(
+      [
+        definition('--brand-primary', '#00f', 'src/theme.css'),
+        reference('--brand-blue', 'src/button.css'),
+      ],
+      projectPath
+    );
+
+    expect(report.orphanedTokens.map((t) => t.token)).toEqual(['--brand-primary']);
+    expect(report.undefinedTokens.map((t) => t.token)).toEqual(['--brand-blue']);
+    expect(report.summary.healthScore).toBeLessThan(100);
+  });
+
+  it('flags a prefix mismatch between two spellings of the same token', async () => {
+    const report = await analyzeDesignSystemHealth(
+      [
+        definition('$brand-blue', '#00f', 'src/_tokens.scss'),
+        definition('--brand-blue', '#00f', 'src/theme.css'),
+      ],
+      projectPath
+    );
+
+    expect(report.namingInconsistencies).toHaveLength(1);
+    const [issue] = report.namingInconsistencies;
+    expect(issue.tokens.sort()).toEqual(['$brand-blue', '--brand-blue']);
+    expect(issue.issue).toBe('prefix-mismatch');
+  });
+
+  it('flags a case mismatch and a separator mismatch separately', async () => {
+    const report = await analyzeDesignSystemHealth(
+      [
+        definition('brand-blue', '#00f', 'src/theme.ts'),
+        definition('BRAND-BLUE', '#00f', 'src/theme.ts'),
+        definition('spacing_md', '16px', 'src/theme.ts', 'spacing'),
+        definition('spacing.md', '16px', 'src/theme.ts', 'spacing'),
+      ],
+      projectPath
+    );
+
+    const byIssue = new Map(
+      report.namingInconsistencies.map((i) => [i.issue, i])
+    );
+    expect(byIssue.get('case-mismatch')?.tokens.sort()).toEqual([
+      'BRAND-BLUE',
+      'brand-blue',
+    ]);
+    expect(byIssue.get('format-mismatch')?.tokens.sort()).toEqual([
+      'spacing.md',
+      'spacing_md',
+    ]);
+  });
+
+  it('does not flag duplicate values under the same name as an inconsistency', async () => {
+    const report = await analyzeDesignSystemHealth(
+      [
+        definition('--brand-blue', '#00f', 'src/theme.css'),
+        definition('--brand-blue', '#0000ff', 'src/legacy.css'),
+      ],
+      projectPath
+    );
+
+    // Same name twice is a duplicate, not a naming inconsistency.
+    expect(report.namingInconsistencies).toEqual([]);
+  });
+
+  it('recommends documenting an orphaned chart token rather than removing it', async () => {
+    const report = await analyzeDesignSystemHealth(
+      [
+        definition('--chart-1', '#f00', 'src/theme.css'),
+        definition('--legacy-gray', '#999', 'src/theme.css'),
+      ],
+      projectPath
+    );
+
+    const byToken = new Map(report.orphanedTokens.map((t) => [t.token, t]));
+    expect(byToken.get('--chart-1')?.recommendation).toBe('document');
+    expect(byToken.get('--legacy-gray')?.recommendation).toBe('remove');
   });
 });

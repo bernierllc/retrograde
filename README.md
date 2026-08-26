@@ -331,6 +331,55 @@ Example findings:
 - `src/layouts/Header.tsx:23`
 ```
 
+#### How the health score is calculated
+
+The score starts at 100 and subtracts two penalties:
+
+```
+undefined penalty = undefined / (definitions + undefined) * 50
+orphaned  penalty = orphaned  / definitions              * 30
+score             = max(0, round(100 - undefined penalty - orphaned penalty))
+```
+
+So undefined references cost at most 50 points, unused definitions at most 30,
+and a project with no definitions at all scores 0 rather than a misleading 100.
+
+#### What the score does and does not claim
+
+It claims: of the tokens Retrograde extracted, this share resolve to a
+definition and this share are used somewhere. That is a signal about the
+consistency of your token layer, not a grade on your design system.
+
+It does not claim:
+
+- **Completeness.** Only extracted tokens are scored. Anything the extractor
+  missed - a hardcoded hex, a computed value, a file outside the analyzed set -
+  is invisible to the score, so a high score is not proof of coverage.
+- **Correctness of the definition/reference split.** A token is treated as a
+  reference when its value points at another token (`$name`, `@name`,
+  `var(--name)`, `{color.brand}`) and as a definition otherwise. A file that
+  both declares and aliases in one line is counted once.
+- **That every finding is real.** Matching normalizes case, prefixes, and
+  separators, so `$brand-blue`, `--brand-blue`, and `brand_blue` are one token.
+  That is usually what you want, and it is occasionally wrong.
+
+#### Reviewing the findings
+
+Treat the report as a punch list to check, not a task list to execute:
+
+- **Undefined tokens** are the highest-value findings - each one is a
+  reference that resolves to nothing at runtime. Check the reported
+  `file:line` before changing anything.
+- **Orphaned tokens** are only unused *as far as the extraction saw*. Tokens
+  consumed by string interpolation, a CMS, or another repository will look
+  orphaned. The `document` recommendation (chart and Radix tokens) exists
+  because those are usually intentional.
+- **Naming inconsistencies** are style findings. Renaming a token is a
+  breaking change for its consumers; batch them, don't drip them.
+- **Locations** are repository-relative paths with 1-based line numbers, and
+  at most 10 are listed per token while `usageCount` reports the true total.
+  `node_modules`, `dist`, `.next`, and `.git` are never searched.
+
 ### token-extraction-report.md (optional)
 
 A human-readable report with:
