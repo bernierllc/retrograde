@@ -1,4 +1,8 @@
+import * as fsp from 'fs/promises';
+import * as os from 'os';
+import * as path from 'path';
 import { QuickMode } from './quick';
+import { VueParser } from '../../extraction/parsers/vue-parser';
 import type { AIProvider } from '../ai-client';
 import type { ExtractedToken } from '../../types/tokens';
 
@@ -460,6 +464,67 @@ describe('QuickMode', () => {
       expect(result.tokens).toEqual([]);
       expect(result.metadata.fileCount).toBe(1);
       expect(mockAIProvider.analyze).not.toHaveBeenCalled();
+    });
+  });
+  // The extraction registry says quick mode supports .vue; these prove the
+  // dispatch exists, using the real parser on a real file.
+  describe('Vue single-file components', () => {
+    let dir: string;
+
+    beforeEach(async () => {
+      dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'quick-vue-'));
+    });
+
+    afterEach(async () => {
+      await fsp.rm(dir, { recursive: true, force: true });
+    });
+
+    test('should extract tokens from a .vue file when given a Vue parser', async () => {
+      const file = path.join(dir, 'Button.vue');
+      await fsp.writeFile(
+        file,
+        ['<style lang="scss">', '$brand-blue: #0000ff;', '</style>', ''].join('\n'),
+        'utf-8'
+      );
+
+      mockPostCSSParser.parse.mockResolvedValue([]);
+      mockBabelParser.parse.mockResolvedValue([]);
+      (mockAIProvider.analyze as jest.Mock).mockImplementation(async (_prompt, context: any) =>
+        JSON.stringify({ tokens: context.tokens })
+      );
+
+      const quickMode = new QuickMode(
+        mockAIProvider,
+        mockPostCSSParser as any,
+        mockBabelParser as any,
+        new VueParser()
+      );
+      const result = await quickMode.extract([], [], [file]);
+
+      expect(result.metadata.fileCount).toBe(1);
+      expect(result.tokens).toEqual([
+        expect.objectContaining({ name: '$brand-blue', value: '#0000ff', file, line: 2 }),
+      ]);
+    });
+
+    test('should ignore .vue files when no Vue parser is configured', async () => {
+      const file = path.join(dir, 'Button.vue');
+      await fsp.writeFile(file, '<style>:root { --a: #111111; }</style>\n', 'utf-8');
+
+      mockPostCSSParser.parse.mockResolvedValue([]);
+      mockBabelParser.parse.mockResolvedValue([]);
+
+      const quickMode = new QuickMode(
+        mockAIProvider,
+        mockPostCSSParser as any,
+        mockBabelParser as any
+      );
+      const result = await quickMode.extract([], [], [file]);
+
+      // No parser means no pretending: the file is not counted as analyzed.
+      expect(result.metadata.fileCount).toBe(0);
+      expect(result.tokens).toEqual([]);
+      expect(mockPostCSSParser.parse).not.toHaveBeenCalled();
     });
   });
 });

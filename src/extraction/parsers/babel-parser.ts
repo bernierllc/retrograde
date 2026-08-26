@@ -37,6 +37,14 @@ export class BabelParser {
    */
   async parse(filePath: string): Promise<ExtractedToken[]> {
     const content = await fs.promises.readFile(filePath, 'utf-8');
+    return this.parseContent(content, filePath);
+  }
+
+  /**
+   * Parse JS/TS text that is already in memory - used for a Vue `<script>`
+   * block, where the code is embedded rather than a file of its own.
+   */
+  parseContent(content: string, filePath: string): ExtractedToken[] {
     const tokens: ExtractedToken[] = [];
 
     try {

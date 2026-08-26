@@ -1,6 +1,7 @@
 import glob from 'fast-glob';
 import * as fs from 'fs';
 import * as path from 'path';
+import { SCAN_INCLUDE_GLOBS } from '../extraction/registry';
 
 export interface ScanOptions {
   include?: string[];
@@ -14,17 +15,7 @@ export class FileScanner {
   constructor(rootDir: string = process.cwd(), options: ScanOptions = {}) {
     this.rootDir = rootDir;
     this.options = {
-      include: options.include || [
-        '**/*.css',
-        '**/*.scss',
-        '**/*.less',
-        '**/*.sass',
-        '**/*.js',
-        '**/*.jsx',
-        '**/*.ts',
-        '**/*.tsx',
-        '**/*.vue'
-      ],
+      include: options.include || SCAN_INCLUDE_GLOBS,
       exclude: options.exclude || [
         '**/node_modules/**',
         '**/dist/**',

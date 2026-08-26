@@ -8,6 +8,8 @@ import { APIKeyManager } from '../config/api-keys';
 import { promptForAPIKey } from '../config/prompt-api-key';
 import { createProvider } from '../analysis/ai-client';
 import { QuickMode } from '../analysis/modes/quick';
+import { VueParser } from '../extraction/parsers/vue-parser';
+import { classifyFiles } from '../extraction/registry';
 import { BalancedMode } from '../analysis/modes/balanced';
 import { ThoroughMode } from '../analysis/modes/thorough';
 import { PostCSSParser } from '../extraction/parsers/postcss-parser';
@@ -105,17 +107,28 @@ export async function extractCommand(options: ExtractOptions): Promise<void> {
         const scanner = new FileScanner();
         const allFiles = await scanner.findStyleFiles();
 
-        // Separate CSS/SCSS files from JS/TS files
-        const cssFiles = allFiles.filter(f => /\.(css|scss|less|sass)$/.test(f));
-        const jsFiles = allFiles.filter(f => /\.(jsx?|tsx?)$/.test(f));
+        // Split by parser family using the shared registry, so the scanner and
+        // the parsers agree about what is supported.
+        const { css, js, vue, unsupported } = classifyFiles(allFiles);
 
         // Initialize parsers
         const postCSSParser = new PostCSSParser();
         const babelParser = new BabelParser();
+        const vueParser = new VueParser();
 
         // Create QuickMode instance and extract
-        const quickMode = new QuickMode(aiProvider, postCSSParser, babelParser);
-        tokenSet = await quickMode.extract(cssFiles, jsFiles);
+        const quickMode = new QuickMode(aiProvider, postCSSParser, babelParser, vueParser);
+        tokenSet = await quickMode.extract(css, js, vue);
+
+        if (unsupported.length > 0) {
+          spinner.warn(
+            `${unsupported.length} discovered file(s) had no parser in quick mode:`
+          );
+          for (const { file, reason } of unsupported) {
+            console.log(chalk.yellow(`  - ${path.relative(process.cwd(), file)}: ${reason}`));
+          }
+          spinner.start();
+        }
 
         spinner.succeed(`Quick extraction complete: ${tokenSet.tokens.length} tokens found`);
 
