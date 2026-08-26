@@ -40,6 +40,13 @@ export async function extractCommand(options: ExtractOptions): Promise<void> {
     let apiKey: string | null = null;
 
     if (!provider) {
+      if (options.interactive === false) {
+        // Non-interactive (CI): prompting would hang forever, so fail with the fix.
+        throw new Error(
+          'No API key found. Set ANTHROPIC_API_KEY or OPENAI_API_KEY in the environment ' +
+            '(in CI, add it as a secret and pass it through to this step).'
+        );
+      }
       // No API key found - prompt user
       const result = await promptForAPIKey();
       provider = result.provider;

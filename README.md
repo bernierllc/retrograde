@@ -91,6 +91,9 @@ export OPENAI_API_KEY="sk-..."
 
 Add to your `.bashrc`, `.zshrc`, or `.env` file for persistence.
 
+`--no-interactive` requires one of these to be set: with no key in the environment the CLI
+exits non-zero naming the variable to set, rather than prompting where nobody can answer.
+
 ### Option 2: Interactive Prompt (Recommended for Local Development)
 
 When you run the tool without an API key, it will prompt you to:
@@ -441,46 +444,15 @@ Files written:
 
 ### Example 3: CI/CD Integration
 
-```yaml
-# .github/workflows/extract-tokens.yml
-name: Extract Design Tokens
+Copy [`examples/workflows/token-drift.yml`](./examples/workflows/token-drift.yml) into your
+repository's `.github/workflows/`, add `ANTHROPIC_API_KEY` as an Actions secret, and point
+`TOKENS_PATH` at your committed tokens. It runs Retrograde non-interactively, publishes the
+diff as a job summary and an artifact, and optionally fails the check when the committed
+tokens are stale.
 
-on:
-  push:
-    branches: [main]
-    paths:
-      - 'src/**/*.css'
-      - 'src/**/*.scss'
-      - 'src/theme/**'
-
-jobs:
-  extract:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
-        with:
-          node-version: '18'
-
-      - name: Extract Tokens
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          npx @bernierllc/retrograde extract \
-            --mode balanced \
-            --no-interactive \
-            -o ./design-system/figma-tokens.json
-
-      - name: Commit Changes
-        run: |
-          git config --global user.name "Retrograde Bot"
-          git config --global user.email "bot@example.com"
-          git add ./design-system/figma-tokens.json
-          git commit -m "Update design tokens" || echo "No changes"
-          git push
-```
+No workflow commits or pushes generated tokens — drift is reported, a human commits. See
+[examples/ci-cd-example.md](./examples/ci-cd-example.md) for the missing-secret, fork-PR,
+cost, and rate-limit behavior.
 
 ### Example 4: NPM Scripts
 
@@ -528,7 +500,16 @@ npm test
 
 # Run linter
 npm run lint
+
+# Type-check without emitting
+npm run typecheck
+
+# Smoke-test the packaged CLI (packs the tarball and drives the real binary)
+./scripts/smoke-package.sh
 ```
+
+CI runs exactly these on Node 18, 20, and 22 — see
+[`.github/workflows/ci.yml`](./.github/workflows/ci.yml).
 
 ### Running Locally
 
@@ -561,9 +542,10 @@ npm test -- src/commands/extract.test.ts
 3. Make your changes
 4. Run tests: `npm test`
 5. Run linter: `npm run lint`
-6. Commit your changes: `git commit -m "Add my feature"`
-7. Push to your fork: `git push origin feature/my-feature`
-8. Open a Pull Request
+6. Type-check: `npm run typecheck`
+7. Commit your changes: `git commit -m "feat: add my feature"`
+8. Push to your fork: `git push origin feature/my-feature`
+9. Open a Pull Request
 
 ## License
 

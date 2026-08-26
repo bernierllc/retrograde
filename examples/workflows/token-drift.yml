@@ -1,0 +1,110 @@
+# Design-token drift check - copy this file into .github/workflows/ of the
+# repository whose tokens you want watched.
+#
+# What it does: runs Retrograde non-interactively, writes tokens to a fixed path,
+# and shows how the freshly extracted tokens differ from the committed ones.
+#
+# What it deliberately does NOT do: commit, push, or open a PR. Nothing here
+# writes to your default branch. The diff is an artifact and a job summary; a
+# human decides what to commit.
+name: Token drift
+
+on:
+  pull_request:
+    paths:
+      - '**/*.css'
+      - '**/*.scss'
+      - 'src/**/*.ts'
+      - 'src/**/*.tsx'
+  workflow_dispatch:
+    inputs:
+      fail-on-drift:
+        description: Fail the job when the committed tokens are stale
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: token-drift-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Where your committed tokens live. Keep this deterministic - the diff is
+  # meaningless if the path moves between runs.
+  TOKENS_PATH: design-system/figma-tokens.json
+  # Set to 'true' to make drift a red check instead of an advisory artifact.
+  FAIL_ON_DRIFT: ${{ inputs.fail-on-drift || 'false' }}
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+
+    # Forked PRs cannot read secrets, so extraction would fail on a missing key.
+    # Skip rather than fail; run it from a branch in this repo, or dispatch it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Check the API key is available
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          # Only ever test whether the secret is set. Never echo it.
+          if [ -z "${ANTHROPIC_API_KEY}" ]; then
+            echo "::error::ANTHROPIC_API_KEY is not set. Add it under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Extract tokens
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          mkdir -p "$(dirname "${TOKENS_PATH}")"
+          npx --yes @bernierllc/retrograde extract \
+            --mode balanced \
+            --no-interactive \
+            --output "${TOKENS_PATH}"
+
+      - name: Diff against the committed tokens
+        id: diff
+        run: |
+          # Only the generated file is diffed - never the source that was analyzed.
+          if git diff --quiet -- "${TOKENS_PATH}"; then
+            echo "drift=false" >> "$GITHUB_OUTPUT"
+            echo "Committed tokens are up to date." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "drift=true" >> "$GITHUB_OUTPUT"
+            git diff -- "${TOKENS_PATH}" > token-drift.diff
+            {
+              echo '### Design tokens have drifted'
+              echo
+              echo '```diff'
+              head -c 60000 token-drift.diff
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the drift artifact
+        if: steps.diff.outputs.drift == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: token-drift
+          # The diff and the regenerated tokens only. No logs, no source payloads.
+          path: |
+            token-drift.diff
+            ${{ env.TOKENS_PATH }}
+          retention-days: 14
+
+      - name: Fail on drift
+        if: steps.diff.outputs.drift == 'true' && env.FAIL_ON_DRIFT == 'true'
+        run: |
+          echo "::error::${TOKENS_PATH} is out of date. Run the extraction locally and commit the result."
+          exit 1
