@@ -68,7 +68,7 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          npx @handoff/token-extractor extract \
+          npx @bernierllc/retrograde extract \
             --mode balanced \
             --no-interactive \
             -o ./design-system/figma-tokens.json
@@ -81,7 +81,7 @@ jobs:
       - name: Commit and push changes
         if: steps.git-check.outputs.changed == 'true'
         run: |
-          git config --local user.name "Token Extractor Bot"
+          git config --local user.name "Retrograde Bot"
           git config --local user.email "bot@yourdomain.com"
           git add ./design-system/figma-tokens.json
           git commit -m "chore: update design tokens [skip ci]"
@@ -156,12 +156,12 @@ extract-tokens:
     - npm ci
 
   script:
-    - npx @handoff/token-extractor extract --mode balanced --no-interactive -o ./design-system/figma-tokens.json
+    - npx @bernierllc/retrograde extract --mode balanced --no-interactive -o ./design-system/figma-tokens.json
     - |
       if git diff --exit-code ./design-system/figma-tokens.json; then
         echo "No changes to tokens"
       else
-        git config --global user.name "Token Extractor Bot"
+        git config --global user.name "Retrograde Bot"
         git config --global user.email "bot@yourdomain.com"
         git add ./design-system/figma-tokens.json
         git commit -m "chore: update design tokens [skip ci]"
@@ -211,7 +211,7 @@ jobs:
       - run:
           name: Extract design tokens
           command: |
-            npx @handoff/token-extractor extract \
+            npx @bernierllc/retrograde extract \
               --mode balanced \
               --no-interactive \
               -o ./design-system/figma-tokens.json
@@ -219,7 +219,7 @@ jobs:
       - run:
           name: Commit changes
           command: |
-            git config user.name "Token Extractor Bot"
+            git config user.name "Retrograde Bot"
             git config user.email "bot@yourdomain.com"
 
             if git diff --exit-code ./design-system/figma-tokens.json; then
@@ -281,7 +281,7 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          npx @handoff/token-extractor extract \
+          npx @bernierllc/retrograde extract \
             --mode balanced \
             --no-interactive \
             -o ./figma-tokens.json
@@ -327,10 +327,10 @@ Add to your `package.json`:
 ```json
 {
   "scripts": {
-    "tokens:extract": "token-extractor extract --mode balanced --no-interactive",
-    "tokens:extract:quick": "token-extractor extract --mode quick --no-interactive",
-    "tokens:extract:thorough": "token-extractor extract --mode thorough --no-interactive",
-    "tokens:check": "token-extractor extract --mode balanced --no-interactive && git diff --exit-code ./figma-tokens.json",
+    "tokens:extract": "retrograde extract --mode balanced --no-interactive",
+    "tokens:extract:quick": "retrograde extract --mode quick --no-interactive",
+    "tokens:extract:thorough": "retrograde extract --mode thorough --no-interactive",
+    "tokens:check": "retrograde extract --mode balanced --no-interactive && git diff --exit-code ./figma-tokens.json",
     "precommit": "npm run tokens:extract",
     "postinstall": "npm run tokens:extract"
   }
@@ -387,14 +387,14 @@ COPY . .
 
 # Run extraction
 ENV ANTHROPIC_API_KEY=""
-CMD ["npx", "@handoff/token-extractor", "extract", "--mode", "balanced", "--no-interactive"]
+CMD ["npx", "@bernierllc/retrograde", "extract", "--mode", "balanced", "--no-interactive"]
 ```
 
 ### Usage
 
 ```bash
-docker build -t token-extractor .
-docker run -e ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" -v $(pwd):/app token-extractor
+docker build -t retrograde .
+docker run -e ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" -v $(pwd):/app retrograde
 ```
 
 ## Best Practices
@@ -422,7 +422,7 @@ on:
 ```yaml
 - name: Extract tokens
   continue-on-error: true
-  run: npx @handoff/token-extractor extract --mode balanced --no-interactive
+  run: npx @bernierllc/retrograde extract --mode balanced --no-interactive
 
 - name: Notify on failure
   if: failure()
@@ -533,4 +533,4 @@ Track API usage by logging costs:
 
 ---
 
-For more examples and updates, see the [GitHub repository](https://github.com/Convertiv/handoff).
+For more examples and updates, see the [GitHub repository](https://github.com/bernierllc/retrograde).

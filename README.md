@@ -1,8 +1,8 @@
-# Token Extractor
+# Retrograde
 
-Extract design tokens from your codebase and generate Figma Tokens Plugin JSON automatically using AI-powered analysis.
+**Run the design handoff in reverse.** Retrograde reads the design tokens already living in your codebase and generates Figma Tokens Plugin JSON — so your design file catches up with the code, instead of the other way around.
 
-Token Extractor analyzes your CSS, SCSS, JavaScript, and TypeScript files to identify design tokens (colors, spacing, typography, etc.) and converts them into a format compatible with the [Figma Tokens plugin](https://www.figma.com/community/plugin/843461159747178978/Figma-Tokens).
+Retrograde analyzes your CSS, SCSS, JavaScript, and TypeScript files to identify design tokens (colors, spacing, typography, etc.) and converts them into a format compatible with the [Figma Tokens plugin](https://www.figma.com/community/plugin/843461159747178978/Figma-Tokens).
 
 ## Features
 
@@ -45,19 +45,19 @@ Token Extractor analyzes your CSS, SCSS, JavaScript, and TypeScript files to ide
 ### As a Package Dependency
 
 ```bash
-npm install @handoff/token-extractor
+npm install @bernierllc/retrograde
 ```
 
 ### Global Installation
 
 ```bash
-npm install -g @handoff/token-extractor
+npm install -g @bernierllc/retrograde
 ```
 
 ### Running with npx (No Installation)
 
 ```bash
-npx @handoff/token-extractor extract
+npx @bernierllc/retrograde extract
 ```
 
 ## Quick Start
@@ -65,7 +65,7 @@ npx @handoff/token-extractor extract
 Navigate to your project directory and run:
 
 ```bash
-token-extractor extract
+retrograde extract
 ```
 
 The CLI will:
@@ -77,7 +77,7 @@ The CLI will:
 
 ## API Key Setup
 
-Token Extractor requires an API key from either Anthropic (recommended) or OpenAI.
+Retrograde requires an API key from either Anthropic (recommended) or OpenAI.
 
 ### Option 1: Environment Variables (Recommended for CI/CD)
 
@@ -96,11 +96,11 @@ Add to your `.bashrc`, `.zshrc`, or `.env` file for persistence.
 When you run the tool without an API key, it will prompt you to:
 1. Choose your AI provider (Anthropic or OpenAI)
 2. Enter your API key
-3. Optionally save it to `~/.token-extractor.config.json`
+3. Optionally save it to `~/.retrograde.config.json`
 
 ### Option 3: Configuration File
 
-Create `~/.token-extractor.config.json`:
+Create `~/.retrograde.config.json`:
 
 ```json
 {
@@ -134,13 +134,13 @@ The tool will use the first available key it finds.
 Extract design tokens from your current directory:
 
 ```bash
-token-extractor extract
+retrograde extract
 ```
 
 ### Command Options
 
 ```bash
-token-extractor extract [options]
+retrograde extract [options]
 ```
 
 #### Options
@@ -159,27 +159,27 @@ token-extractor extract [options]
 
 **Quick extraction with defaults:**
 ```bash
-token-extractor extract
+retrograde extract
 ```
 
 **Non-interactive with specific mode:**
 ```bash
-token-extractor extract --mode balanced --no-interactive
+retrograde extract --mode balanced --no-interactive
 ```
 
 **Custom output path:**
 ```bash
-token-extractor extract -o ./design-system/tokens.json
+retrograde extract -o ./design-system/tokens.json
 ```
 
 **Skip reports and audits:**
 ```bash
-token-extractor extract --no-report --no-audit
+retrograde extract --no-report --no-audit
 ```
 
 ## Analysis Modes
 
-Token Extractor offers three analysis modes, each balancing speed, cost, and accuracy.
+Retrograde offers three analysis modes, each balancing speed, cost, and accuracy.
 
 ### Quick Mode (Recommended)
 
@@ -258,7 +258,7 @@ Token Extractor offers three analysis modes, each balancing speed, cost, and acc
 
 ## Configuration
 
-Token Extractor uses smart defaults but can be customized via command-line options.
+Retrograde uses smart defaults but can be customized via command-line options.
 
 ### Project Discovery
 
@@ -385,7 +385,7 @@ To keep tokens in sync between code and design:
 
 ```bash
 cd my-react-app
-token-extractor extract
+retrograde extract
 ```
 
 Output:
@@ -415,7 +415,7 @@ Files written:
 ### Example 2: Large Project (Thorough Mode)
 
 ```bash
-token-extractor extract --mode thorough -o ./design-system/tokens.json
+retrograde extract --mode thorough -o ./design-system/tokens.json
 ```
 
 Output:
@@ -468,14 +468,14 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          npx @handoff/token-extractor extract \
+          npx @bernierllc/retrograde extract \
             --mode balanced \
             --no-interactive \
             -o ./design-system/figma-tokens.json
 
       - name: Commit Changes
         run: |
-          git config --global user.name "Token Extractor Bot"
+          git config --global user.name "Retrograde Bot"
           git config --global user.email "bot@example.com"
           git add ./design-system/figma-tokens.json
           git commit -m "Update design tokens" || echo "No changes"
@@ -487,10 +487,10 @@ jobs:
 ```json
 {
   "scripts": {
-    "tokens:extract": "token-extractor extract",
-    "tokens:quick": "token-extractor extract --mode quick --no-interactive",
-    "tokens:balanced": "token-extractor extract --mode balanced --no-interactive",
-    "tokens:thorough": "token-extractor extract --mode thorough --no-interactive"
+    "tokens:extract": "retrograde extract",
+    "tokens:quick": "retrograde extract --mode quick --no-interactive",
+    "tokens:balanced": "retrograde extract --mode balanced --no-interactive",
+    "tokens:thorough": "retrograde extract --mode thorough --no-interactive"
   }
 }
 ```
@@ -508,14 +508,14 @@ For common issues and solutions, see [TROUBLESHOOTING.md](./TROUBLESHOOTING.md).
 
 ## Contributing
 
-We welcome contributions! This tool is part of the [Handoff](https://github.com/Convertiv/handoff) project.
+We welcome contributions!
 
 ### Development Setup
 
 ```bash
 # Clone the repository
-git clone https://github.com/Convertiv/handoff.git
-cd handoff/packages/token-extractor
+git clone https://github.com/bernierllc/retrograde.git
+cd retrograde
 
 # Install dependencies
 npm install
@@ -538,7 +538,7 @@ npm run build
 npm link
 
 # Use the CLI
-token-extractor extract
+retrograde extract
 ```
 
 ### Testing Changes
@@ -567,20 +567,19 @@ npm test -- src/commands/extract.test.ts
 
 ## License
 
-MIT License - see [LICENSE](../../LICENSE) for details.
+MIT License - see [LICENSE](./LICENSE) for details.
 
 ## Related Projects
 
-- [Handoff](https://github.com/Convertiv/handoff) - Design-to-code handoff automation
+- [Handoff](https://github.com/Convertiv/handoff-app) - Figma-to-code token pipeline (the other direction)
 - [Figma Tokens Plugin](https://www.figma.com/community/plugin/843461159747178978/Figma-Tokens) - Manage design tokens in Figma
 - [Style Dictionary](https://amzn.github.io/style-dictionary/) - Transform tokens to multiple platforms
 
 ## Support
 
-- **Issues**: [GitHub Issues](https://github.com/Convertiv/handoff/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/Convertiv/handoff/discussions)
-- **Documentation**: [Handoff Docs](https://www.handoff.com/docs)
+- **Issues**: [GitHub Issues](https://github.com/bernierllc/retrograde/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/bernierllc/retrograde/discussions)
 
 ---
 
-Made with ❤️ by [Convertiv](https://convertiv.com)
+Made with ❤️ by [Bernier LLC](https://github.com/bernierllc)

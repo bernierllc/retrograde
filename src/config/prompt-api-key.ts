@@ -37,7 +37,7 @@ export async function promptForAPIKey(): Promise<{ provider: AIProvider; apiKey:
     {
       type: 'confirm',
       name: 'save',
-      message: 'Save this API key to ~/.token-extractor.config.json?',
+      message: 'Save this API key to ~/.retrograde.config.json?',
       default: true
     }
   ]);

@@ -7,7 +7,7 @@ export class APIKeyManager {
   private configPath: string;
 
   constructor() {
-    this.configPath = path.join(os.homedir(), '.token-extractor.config.json');
+    this.configPath = path.join(os.homedir(), '.retrograde.config.json');
   }
 
   /**

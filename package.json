@@ -1,11 +1,11 @@
 {
-  "name": "@handoff/token-extractor",
+  "name": "@bernierllc/retrograde",
   "version": "0.1.0",
-  "description": "AI-powered tool to extract design tokens from CSS, SCSS, and JavaScript codebases and generate Figma Tokens Plugin JSON",
+  "description": "Run the design handoff in reverse: extract design tokens from your codebase and generate Figma Tokens Plugin JSON",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "token-extractor": "./dist/cli.js"
+    "retrograde": "./dist/cli.js"
   },
   "scripts": {
     "build": "tsc",
@@ -17,9 +17,9 @@
     "design-tokens",
     "figma",
     "code-to-design",
-    "handoff"
+    "design-system"
   ],
-  "author": "Convertiv",
+  "author": "Matt Bernier <matt@bernierllc.com>",
   "license": "MIT",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.20.0",
@@ -46,5 +46,19 @@
     "ts-jest": "^29.1.2",
     "typescript": "^5.3.3",
     "whatwg-fetch": "^3.6.20"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bernierllc/retrograde.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bernierllc/retrograde/issues"
+  },
+  "homepage": "https://github.com/bernierllc/retrograde#readme",
+  "files": [
+    "dist",
+    "README.md",
+    "TROUBLESHOOTING.md",
+    "LICENSE"
+  ]
 }

@@ -1,6 +1,6 @@
 # Basic Usage Example
 
-This example demonstrates the simplest way to use Token Extractor on a typical React project.
+This example demonstrates the simplest way to use Retrograde on a typical React project.
 
 ## Project Structure
 
@@ -83,7 +83,7 @@ export const theme = {
 };
 ```
 
-## Running Token Extractor
+## Running Retrograde
 
 ### Step 1: Navigate to Project
 
@@ -94,7 +94,7 @@ cd my-app
 ### Step 2: Run Extraction
 
 ```bash
-npx @handoff/token-extractor extract
+npx @bernierllc/retrograde extract
 ```
 
 ### Step 3: Interactive Prompts
@@ -329,7 +329,7 @@ In Figma:
 
 As you add more tokens to your code:
 ```bash
-npx @handoff/token-extractor extract
+npx @bernierllc/retrograde extract
 ```
 
 This will update your `figma-tokens.json` with the latest tokens.
@@ -344,7 +344,7 @@ This will update your `figma-tokens.json` with the latest tokens.
 ```json
 {
   "scripts": {
-    "tokens": "token-extractor extract"
+    "tokens": "retrograde extract"
   }
 }
 ```

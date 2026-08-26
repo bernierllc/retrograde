@@ -1,6 +1,6 @@
 # Styled Components Example
 
-This example shows how Token Extractor works with styled-components and CSS-in-JS patterns.
+This example shows how Retrograde works with styled-components and CSS-in-JS patterns.
 
 ## Project Structure
 
@@ -219,13 +219,13 @@ export const Button = styled.button<{ variant?: 'primary' | 'secondary' }>`
 `;
 ```
 
-## Running Token Extractor
+## Running Retrograde
 
 ### Command
 
 ```bash
 cd my-styled-app
-token-extractor extract --mode balanced
+retrograde extract --mode balanced
 ```
 
 ### Why Balanced Mode?
@@ -356,7 +356,7 @@ export default App;
 If you want semantic tokens to reference core tokens, use Thorough mode:
 
 ```bash
-token-extractor extract --mode thorough
+retrograde extract --mode thorough
 ```
 
 This produces aliases like:

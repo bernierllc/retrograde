@@ -258,8 +258,8 @@ export async function extractCommand(options: ExtractOptions): Promise<void> {
 
     // Provide helpful guidance
     console.error(chalk.yellow('\n💡 For help:'));
-    console.error(chalk.gray('   • Troubleshooting: https://github.com/Convertiv/handoff/blob/main/packages/token-extractor/TROUBLESHOOTING.md'));
-    console.error(chalk.gray('   • Report issues: https://github.com/Convertiv/handoff/issues\n'));
+    console.error(chalk.gray('   • Troubleshooting: https://github.com/bernierllc/retrograde/blob/main/TROUBLESHOOTING.md'));
+    console.error(chalk.gray('   • Report issues: https://github.com/bernierllc/retrograde/issues\n'));
 
     throw error;
   }

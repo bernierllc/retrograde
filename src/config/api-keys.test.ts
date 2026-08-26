@@ -13,7 +13,7 @@ describe('APIKeyManager', () => {
     delete process.env.OPENAI_API_KEY;
 
     // Create a unique test config path
-    testConfigPath = path.join(os.tmpdir(), `.token-extractor-test-${Date.now()}.json`);
+    testConfigPath = path.join(os.tmpdir(), `.retrograde-test-${Date.now()}.json`);
 
     // Mock console.warn to suppress warnings during tests
     originalConsoleWarn = console.warn;

@@ -1,6 +1,6 @@
 # Troubleshooting Guide
 
-This guide covers common issues you might encounter when using Token Extractor and their solutions.
+This guide covers common issues you might encounter when using Retrograde and their solutions.
 
 ## Table of Contents
 
@@ -37,8 +37,8 @@ You need an API key from Anthropic or OpenAI to use this tool.
 
 3. **Create config file** manually:
    ```bash
-   echo '{"anthropicApiKey": "sk-ant-..."}' > ~/.token-extractor.config.json
-   chmod 600 ~/.token-extractor.config.json
+   echo '{"anthropicApiKey": "sk-ant-..."}' > ~/.retrograde.config.json
+   chmod 600 ~/.retrograde.config.json
    ```
 
 ### Invalid API Key
@@ -63,7 +63,7 @@ Invalid API key provided
 
 3. **Clear cached config**:
    ```bash
-   rm ~/.token-extractor.config.json
+   rm ~/.retrograde.config.json
    # Then re-run with new key
    ```
 
@@ -71,7 +71,7 @@ Invalid API key provided
 
 **Error:**
 ```
-Warning: Could not set file permissions on ~/.token-extractor.config.json
+Warning: Could not set file permissions on ~/.retrograde.config.json
 ```
 
 **Solution:**
@@ -80,7 +80,7 @@ This is usually a warning, not an error. The tool works fine but the config file
 
 On **Unix/macOS**:
 ```bash
-chmod 600 ~/.token-extractor.config.json
+chmod 600 ~/.retrograde.config.json
 ```
 
 On **Windows**:
@@ -100,7 +100,7 @@ Ensure your API key matches the provider being used. The tool auto-detects based
 
 1. **Clear existing config**:
    ```bash
-   rm ~/.token-extractor.config.json
+   rm ~/.retrograde.config.json
    unset ANTHROPIC_API_KEY
    unset OPENAI_API_KEY
    ```
@@ -177,7 +177,7 @@ Unknown word at line 15
 
 3. **Update dependencies**:
    ```bash
-   cd /path/to/token-extractor
+   cd /path/to/retrograde
    npm update postcss postcss-scss
    ```
 
@@ -383,25 +383,25 @@ Expected: react
 
 **Error:**
 ```
-bash: token-extractor: command not found
+bash: retrograde: command not found
 ```
 
 **Solutions:**
 
 1. **Install globally**:
    ```bash
-   npm install -g @handoff/token-extractor
+   npm install -g @bernierllc/retrograde
    ```
 
 2. **Use npx**:
    ```bash
-   npx @handoff/token-extractor extract
+   npx @bernierllc/retrograde extract
    ```
 
 3. **Use local installation**:
    ```bash
-   npm install @handoff/token-extractor
-   npx token-extractor extract
+   npm install @bernierllc/retrograde
+   npx retrograde extract
    ```
 
 4. **Check PATH**:
@@ -422,12 +422,12 @@ npm ERR! peer dependency conflict
 
 1. **Use --force flag**:
    ```bash
-   npm install --force @handoff/token-extractor
+   npm install --force @bernierllc/retrograde
    ```
 
 2. **Use --legacy-peer-deps**:
    ```bash
-   npm install --legacy-peer-deps @handoff/token-extractor
+   npm install --legacy-peer-deps @bernierllc/retrograde
    ```
 
 3. **Update npm**:
@@ -457,7 +457,7 @@ Error: Cannot find module '@types/node'
 
 2. **If developing locally**:
    ```bash
-   cd packages/token-extractor
+   cd packages/retrograde
    npm install
    npm run build
    ```
@@ -482,7 +482,7 @@ Costs scale with codebase size. A typical React app (~3000 lines) costs $0.85 in
 
 ### Q: Can I use this without an AI API?
 
-**A:** No, Token Extractor requires AI to intelligently identify and organize tokens. AST parsing alone can't handle the diverse patterns found in real codebases.
+**A:** No, Retrograde requires AI to intelligently identify and organize tokens. AST parsing alone can't handle the diverse patterns found in real codebases.
 
 However:
 - API keys are free to create
@@ -518,17 +518,17 @@ We recommend:
 
 ```bash
 cd project-1
-token-extractor extract -o ./tokens/project-1.json
+retrograde extract -o ./tokens/project-1.json
 
 cd ../project-2
-token-extractor extract -o ./tokens/project-2.json
+retrograde extract -o ./tokens/project-2.json
 ```
 
 You can then manually merge the JSON files if needed.
 
 ### Q: Does this work with Tailwind CSS?
 
-**A:** Partially. Token Extractor can:
+**A:** Partially. Retrograde can:
 - Extract custom Tailwind config values
 - Identify custom color/spacing scales
 - Find theme customizations
@@ -543,7 +543,7 @@ However:
 **A:** Simply re-run the extraction:
 
 ```bash
-token-extractor extract -o ./figma-tokens.json
+retrograde extract -o ./figma-tokens.json
 ```
 
 The tool overwrites the output file. To preserve manual edits:
@@ -573,7 +573,7 @@ Key points:
 
 1. **Use Quick mode**:
    ```bash
-   token-extractor extract --mode quick
+   retrograde extract --mode quick
    ```
 
 2. **Reduce scope**:
@@ -602,17 +602,16 @@ Areas we'd love help with:
 ### Q: My question isn't answered here
 
 **A:** Get help from:
-- **GitHub Issues**: [handoff/issues](https://github.com/Convertiv/handoff/issues)
-- **GitHub Discussions**: [handoff/discussions](https://github.com/Convertiv/handoff/discussions)
-- **Documentation**: [handoff.com/docs](https://www.handoff.com/docs)
+- **GitHub Issues**: [GitHub Issues](https://github.com/bernierllc/retrograde/issues)
+- **GitHub Discussions**: [GitHub Discussions](https://github.com/bernierllc/retrograde/discussions)
 
 When reporting issues, include:
 1. Full error message
-2. Token Extractor version: `token-extractor --version`
+2. Retrograde version: `retrograde --version`
 3. Node version: `node --version`
 4. Operating system
 5. Minimal reproduction steps
 
 ---
 
-**Still having trouble?** [Open an issue](https://github.com/Convertiv/handoff/issues/new) with details about your problem.
+**Still having trouble?** [Open an issue](https://github.com/bernierllc/retrograde/issues/new) with details about your problem.

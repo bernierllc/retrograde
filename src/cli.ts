@@ -6,7 +6,7 @@ export function createCLI(): Command {
   const program = new Command();
 
   program
-    .name('token-extractor')
+    .name('retrograde')
     .description('Extract design tokens from code and generate Figma Tokens JSON')
     .version('0.1.0');
 

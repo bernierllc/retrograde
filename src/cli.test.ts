@@ -11,7 +11,7 @@ import { extractCommand } from './commands/extract';
 describe('CLI', () => {
   test('should create CLI program with correct name', () => {
     const program = createCLI();
-    expect(program.name()).toBe('token-extractor');
+    expect(program.name()).toBe('retrograde');
   });
 
   test('should have extract command', () => {
