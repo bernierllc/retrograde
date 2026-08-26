@@ -91,6 +91,9 @@ export OPENAI_API_KEY="sk-..."
 
 Add to your `.bashrc`, `.zshrc`, or `.env` file for persistence.
 
+`--no-interactive` requires one of these to be set: with no key in the environment the CLI
+exits non-zero naming the variable to set, rather than prompting where nobody can answer.
+
 ### Option 2: Interactive Prompt (Recommended for Local Development)
 
 When you run the tool without an API key, it will prompt you to:
@@ -328,6 +331,55 @@ Example findings:
 - `src/layouts/Header.tsx:23`
 ```
 
+#### How the health score is calculated
+
+The score starts at 100 and subtracts two penalties:
+
+```
+undefined penalty = undefined / (definitions + undefined) * 50
+orphaned  penalty = orphaned  / definitions              * 30
+score             = max(0, round(100 - undefined penalty - orphaned penalty))
+```
+
+So undefined references cost at most 50 points, unused definitions at most 30,
+and a project with no definitions at all scores 0 rather than a misleading 100.
+
+#### What the score does and does not claim
+
+It claims: of the tokens Retrograde extracted, this share resolve to a
+definition and this share are used somewhere. That is a signal about the
+consistency of your token layer, not a grade on your design system.
+
+It does not claim:
+
+- **Completeness.** Only extracted tokens are scored. Anything the extractor
+  missed - a hardcoded hex, a computed value, a file outside the analyzed set -
+  is invisible to the score, so a high score is not proof of coverage.
+- **Correctness of the definition/reference split.** A token is treated as a
+  reference when its value points at another token (`$name`, `@name`,
+  `var(--name)`, `{color.brand}`) and as a definition otherwise. A file that
+  both declares and aliases in one line is counted once.
+- **That every finding is real.** Matching normalizes case, prefixes, and
+  separators, so `$brand-blue`, `--brand-blue`, and `brand_blue` are one token.
+  That is usually what you want, and it is occasionally wrong.
+
+#### Reviewing the findings
+
+Treat the report as a punch list to check, not a task list to execute:
+
+- **Undefined tokens** are the highest-value findings - each one is a
+  reference that resolves to nothing at runtime. Check the reported
+  `file:line` before changing anything.
+- **Orphaned tokens** are only unused *as far as the extraction saw*. Tokens
+  consumed by string interpolation, a CMS, or another repository will look
+  orphaned. The `document` recommendation (chart and Radix tokens) exists
+  because those are usually intentional.
+- **Naming inconsistencies** are style findings. Renaming a token is a
+  breaking change for its consumers; batch them, don't drip them.
+- **Locations** are repository-relative paths with 1-based line numbers, and
+  at most 10 are listed per token while `usageCount` reports the true total.
+  `node_modules`, `dist`, `.next`, and `.git` are never searched.
+
 ### token-extraction-report.md (optional)
 
 A human-readable report with:
@@ -441,46 +493,15 @@ Files written:
 
 ### Example 3: CI/CD Integration
 
-```yaml
-# .github/workflows/extract-tokens.yml
-name: Extract Design Tokens
+Copy [`examples/workflows/token-drift.yml`](./examples/workflows/token-drift.yml) into your
+repository's `.github/workflows/`, add `ANTHROPIC_API_KEY` as an Actions secret, and point
+`TOKENS_PATH` at your committed tokens. It runs Retrograde non-interactively, publishes the
+diff as a job summary and an artifact, and optionally fails the check when the committed
+tokens are stale.
 
-on:
-  push:
-    branches: [main]
-    paths:
-      - 'src/**/*.css'
-      - 'src/**/*.scss'
-      - 'src/theme/**'
-
-jobs:
-  extract:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
-        with:
-          node-version: '18'
-
-      - name: Extract Tokens
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          npx @bernierllc/retrograde extract \
-            --mode balanced \
-            --no-interactive \
-            -o ./design-system/figma-tokens.json
-
-      - name: Commit Changes
-        run: |
-          git config --global user.name "Retrograde Bot"
-          git config --global user.email "bot@example.com"
-          git add ./design-system/figma-tokens.json
-          git commit -m "Update design tokens" || echo "No changes"
-          git push
-```
+No workflow commits or pushes generated tokens — drift is reported, a human commits. See
+[examples/ci-cd-example.md](./examples/ci-cd-example.md) for the missing-secret, fork-PR,
+cost, and rate-limit behavior.
 
 ### Example 4: NPM Scripts
 
@@ -528,7 +549,16 @@ npm test
 
 # Run linter
 npm run lint
+
+# Type-check without emitting
+npm run typecheck
+
+# Smoke-test the packaged CLI (packs the tarball and drives the real binary)
+./scripts/smoke-package.sh
 ```
+
+CI runs exactly these on Node 18, 20, and 22 — see
+[`.github/workflows/ci.yml`](./.github/workflows/ci.yml).
 
 ### Running Locally
 
@@ -561,9 +591,10 @@ npm test -- src/commands/extract.test.ts
 3. Make your changes
 4. Run tests: `npm test`
 5. Run linter: `npm run lint`
-6. Commit your changes: `git commit -m "Add my feature"`
-7. Push to your fork: `git push origin feature/my-feature`
-8. Open a Pull Request
+6. Type-check: `npm run typecheck`
+7. Commit your changes: `git commit -m "feat: add my feature"`
+8. Push to your fork: `git push origin feature/my-feature`
+9. Open a Pull Request
 
 ## License
 

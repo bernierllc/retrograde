@@ -103,14 +103,12 @@ class MockBalancedAIProvider implements AIProvider {
     }
 
     // Return as JSON
-    return JSON.stringify({
-      tokens: extractedTokens,
-    });
+    // BalancedMode expects JSONL: one token object per line.
+    return extractedTokens.map((t) => JSON.stringify(t)).join('\n');
   }
 
   private inferType(name: string, value: string): import('../../types/tokens').TokenType {
     const lowerName = name.toLowerCase();
-    const lowerValue = value.toLowerCase();
 
     // Color detection
     if (
@@ -216,7 +214,7 @@ describe('Balanced Mode Integration Test', () => {
 
   beforeEach(() => {
     mockAIProvider = new MockBalancedAIProvider();
-    balancedMode = new BalancedMode(mockAIProvider);
+    balancedMode = new BalancedMode(mockAIProvider, 0);
     figmaTokensGenerator = new FigmaTokensGenerator();
   });
 

@@ -18,7 +18,15 @@ export function createCLI(): Command {
     .option('-o, --output <path>', 'Output file path', './figma-tokens.json')
     .option('--no-report', 'Skip generating report')
     .option('--no-audit', 'Skip generating audit/cleanup tasks')
-    .action(extractCommand);
+    .action(async (options) => {
+      try {
+        await extractCommand(options);
+      } catch {
+        // extractCommand already printed the message and the help links;
+        // exit non-zero so CI fails on it instead of an unhandled rejection.
+        process.exitCode = 1;
+      }
+    });
 
   return program;
 }

@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import ora from 'ora';
 import { FileScanner } from './scanner';
 import { FrameworkDetector } from './framework-detector';
-import type { DiscoveryResult, ModeRecommendation, AnalysisMode } from '../types/config';
+import type { DiscoveryResult, ModeRecommendation } from '../types/config';
 
 /**
  * Run complete discovery pass on repository

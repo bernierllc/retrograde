@@ -25,10 +25,12 @@ interface FileContent {
 export class BalancedMode {
   private aiProvider: AIProvider;
   private readonly BATCH_SIZE = 10; // Increased with JSONL format (prevents truncation)
-  private readonly DELAY_BETWEEN_BATCHES = 2000; // 2 seconds delay to avoid rate limits
+  private readonly DELAY_BETWEEN_BATCHES: number;
 
-  constructor(aiProvider: AIProvider) {
+  constructor(aiProvider: AIProvider, delayBetweenBatches = 2000) {
     this.aiProvider = aiProvider;
+    // 2s between batches avoids provider rate limits; pass 0 when the provider is a stub.
+    this.DELAY_BETWEEN_BATCHES = delayBetweenBatches;
   }
 
   /**
@@ -69,7 +71,7 @@ export class BalancedMode {
       console.log(`✓ Batch ${i + 1} complete: ${batchTokens.length} tokens extracted`);
 
       // Add delay between batches to avoid rate limits (except for last batch)
-      if (i < batches.length - 1) {
+      if (i < batches.length - 1 && this.DELAY_BETWEEN_BATCHES > 0) {
         console.log(`Waiting ${this.DELAY_BETWEEN_BATCHES / 1000}s before next batch...`);
         await this.sleep(this.DELAY_BETWEEN_BATCHES);
       }

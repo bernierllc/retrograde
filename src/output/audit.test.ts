@@ -1,5 +1,5 @@
-import { AuditGenerator, AuditIssue, AuditResult } from './audit';
-import { ExtractedToken, TokenSet } from '../types/tokens';
+import { AuditGenerator } from './audit';
+import { TokenSet } from '../types/tokens';
 
 describe('AuditGenerator', () => {
   const mockTokenSet: TokenSet = {

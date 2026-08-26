@@ -179,7 +179,9 @@ describe('Extract Command', () => {
       audit: true
     };
 
-    // Should not throw
+    // The point of this test is the compile-time check that this shape is a
+    // valid options object; assert on it so it is not dead code.
+    expect(options.mode).toBe('balanced');
     expect(typeof extractCommand).toBe('function');
   });
 });

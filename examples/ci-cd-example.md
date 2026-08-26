@@ -1,536 +1,100 @@
-# CI/CD Integration Example
+# CI/CD Integration
 
-This example shows how to automate token extraction in your CI/CD pipeline.
+How to run Retrograde in CI, and how to watch your committed design tokens for drift.
 
-## Overview
+The copyable workflow lives at [`examples/workflows/token-drift.yml`](./workflows/token-drift.yml). This page explains what it does and what it deliberately does not do.
 
-Automate token extraction whenever design tokens change in your codebase, ensuring your `figma-tokens.json` stays in sync with your code.
+## The model: detect, don't commit
 
-## Benefits
+Retrograde calls a paid AI provider and produces a generated file. Two consequences shape every recommendation here:
 
-- Automatic updates when tokens change
-- No manual extraction required
-- Version controlled token history
-- Consistent token generation
-- Team synchronization
+1. **No workflow writes to your default branch.** Drift shows up as a job summary, an artifact, and (optionally) a failing check. A human commits the regenerated tokens. Bot pushes to a protected branch are the failure mode this design avoids — recursive runs, unreviewed generated output, and a branch protection bypass all at once.
+2. **Extraction is not free and not instant.** Run it on the paths that matter, not on every push. See [Cost and rate limits](#cost-and-rate-limits).
 
-## GitHub Actions Example
+## Quick start
 
-### Complete Workflow
+1. Copy `examples/workflows/token-drift.yml` into `.github/workflows/` in your repository.
+2. Add your provider key as a repository secret: **Settings → Secrets and variables → Actions → New repository secret**, named `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY` — set the same name in the workflow's `env:` block).
+3. Set `TOKENS_PATH` in the workflow's `env:` block to wherever your committed tokens live.
+4. Adjust the `paths:` filter to the directories that actually hold styles.
 
-Create `.github/workflows/extract-tokens.yml`:
+That is the whole setup. Drift appears in the PR's checks as a job summary plus a `token-drift` artifact.
 
-```yaml
-name: Extract Design Tokens
+### Making drift a red check
 
-on:
-  # Run on pushes to main that affect token files
-  push:
-    branches: [main, develop]
-    paths:
-      - 'src/**/*.css'
-      - 'src/**/*.scss'
-      - 'src/theme/**'
-      - 'src/styles/**'
-      - 'src/tokens/**'
+The workflow reports by default and fails only when told to. Two ways to flip it:
 
-  # Allow manual triggering
-  workflow_dispatch:
-
-  # Run on pull requests to preview changes
-  pull_request:
-    paths:
-      - 'src/**/*.css'
-      - 'src/**/*.scss'
-      - 'src/theme/**'
-
-jobs:
-  extract-tokens:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-        with:
-          # Needed to push changes back
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
-        with:
-          node-version: '18'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Extract tokens
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          npx @bernierllc/retrograde extract \
-            --mode balanced \
-            --no-interactive \
-            -o ./design-system/figma-tokens.json
-
-      - name: Check for changes
-        id: git-check
-        run: |
-          git diff --exit-code ./design-system/figma-tokens.json || echo "changed=true" >> $GITHUB_OUTPUT
-
-      - name: Commit and push changes
-        if: steps.git-check.outputs.changed == 'true'
-        run: |
-          git config --local user.name "Retrograde Bot"
-          git config --local user.email "bot@yourdomain.com"
-          git add ./design-system/figma-tokens.json
-          git commit -m "chore: update design tokens [skip ci]"
-          git push
-
-      - name: Upload tokens as artifact
-        uses: actions/upload-artifact@v3
-        with:
-          name: figma-tokens
-          path: ./design-system/figma-tokens.json
-          retention-days: 30
-```
-
-### Setting Up Secrets
-
-1. Go to your repository on GitHub
-2. Navigate to **Settings** → **Secrets and variables** → **Actions**
-3. Click **New repository secret**
-4. Add `ANTHROPIC_API_KEY` with your API key value
-
-### Configuration Options
-
-#### Run on specific branches only
+- Per run: dispatch it manually and tick **Fail the job when the committed tokens are stale**.
+- Always: change the default in the workflow.
 
 ```yaml
-on:
-  push:
-    branches:
-      - main
-      - develop
-      - 'release/**'
+env:
+  FAIL_ON_DRIFT: 'true'
 ```
 
-#### Run on schedule (nightly)
+Start in reporting mode. Turn on failure once you trust that the extraction is stable for your codebase — an AI-backed extractor is not bit-identical run to run, and a check that flaps gets ignored.
 
-```yaml
-on:
-  schedule:
-    # Run every night at 2 AM UTC
-    - cron: '0 2 * * *'
-```
+## Behavior you should know before enabling it
 
-#### Skip commits on push
+### Missing secret
 
-Add `[skip ci]` to commit messages to prevent recursive runs:
+The workflow checks for the key before spending anything and stops with an annotation naming the exact setting to change. It never echoes the value.
 
-```yaml
-- name: Commit changes
-  run: |
-    git commit -m "chore: update design tokens [skip ci]"
-```
+Retrograde itself behaves the same way: `retrograde extract --no-interactive` with no key in the environment exits non-zero with a message naming the variable to set, rather than prompting for a key that nobody is there to type. That behavior is covered by `scripts/smoke-package.sh`.
 
-## GitLab CI Example
+### Fork pull requests
 
-Create `.gitlab-ci.yml`:
+GitHub does not expose secrets to workflows triggered by a PR from a fork, so extraction cannot run there. The workflow **skips** on fork PRs rather than failing a contributor's check for something they cannot fix.
 
-```yaml
-extract-tokens:
-  stage: deploy
-  image: node:18
+`pull_request_target` would make secrets available to fork PRs — and would run this repository's workflow against untrusted code with a key in the environment. Retrograde's examples do not use it, and neither should yours.
 
-  only:
-    changes:
-      - src/**/*.css
-      - src/**/*.scss
-      - src/theme/**
+### Secrets and source in logs and artifacts
 
-  variables:
-    ANTHROPIC_API_KEY: $ANTHROPIC_API_KEY
+- The key is passed only to the steps that need it, and only via `env:`.
+- The `if [ -z "${ANTHROPIC_API_KEY}" ]` check tests presence, never printing the value. GitHub also masks registered secrets in logs, but do not rely on masking as the only control.
+- The uploaded artifact contains the generated tokens and the diff of that one file — not the source files that were analyzed, and not the request payloads sent to the provider.
+- The diff step is scoped to `-- "${TOKENS_PATH}"` for the same reason.
 
-  before_script:
-    - npm ci
+### Cost and rate limits
 
-  script:
-    - npx @bernierllc/retrograde extract --mode balanced --no-interactive -o ./design-system/figma-tokens.json
-    - |
-      if git diff --exit-code ./design-system/figma-tokens.json; then
-        echo "No changes to tokens"
-      else
-        git config --global user.name "Retrograde Bot"
-        git config --global user.email "bot@yourdomain.com"
-        git add ./design-system/figma-tokens.json
-        git commit -m "chore: update design tokens [skip ci]"
-        git push https://oauth2:${CI_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git HEAD:${CI_COMMIT_REF_NAME}
-      fi
+Each run is a real, billable set of provider requests, and the amount scales with how much of your codebase matches the discovery scan.
 
-  artifacts:
-    paths:
-      - ./design-system/figma-tokens.json
-    expire_in: 30 days
-```
+- **Mode** drives cost most. `quick` is AST-first and cheapest; `balanced` is the default recommendation; `thorough` makes multiple passes and costs the most. `--mode balanced` in the example is a deliberate middle.
+- **Scope the trigger.** The `paths:` filter is the single most effective cost control. A token-drift check on a docs-only PR is pure spend.
+- **Rate limits** surface as provider 429s. Retrograde retries with exponential backoff, and `balanced`/`thorough` insert deliberate delays between batches and passes. A large repository on a low rate limit will therefore be slow rather than failing — budget the wall-clock, or drop to `quick`.
+- **Do not run it on `push` to every branch**, on a tight `schedule`, or from a `postinstall` hook. All three multiply cost with no added signal.
 
-### GitLab CI Variables
+## This repository's own CI
 
-1. Go to **Settings** → **CI/CD** → **Variables**
-2. Add `ANTHROPIC_API_KEY` (protected, masked)
-3. Add `CI_PUSH_TOKEN` (project access token with write permissions)
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) is Retrograde's own pipeline, and it is worth reading as a reference for the two jobs every Node CLI wants:
 
-## CircleCI Example
+- **`verify`** — `npm ci`, `npm run typecheck`, `npm run build`, `npm run lint`, `npm test` on Node 18, 20, and 22, from a clean checkout. No API key is set, so the suite never reaches a provider.
+- **`smoke`** — `scripts/smoke-package.sh`: packs the tarball, installs it into a throwaway project, and drives the real `retrograde` binary. A broken `files` or `bin` entry fails here instead of after publishing. Run it locally with `./scripts/smoke-package.sh`.
 
-Create `.circleci/config.yml`:
+Both jobs declare `permissions: contents: read` and cancel superseded runs via `concurrency`.
 
-```yaml
-version: 2.1
+## Local usage
 
-jobs:
-  extract-tokens:
-    docker:
-      - image: cimg/node:18.0
-
-    steps:
-      - checkout
-
-      - restore_cache:
-          keys:
-            - npm-deps-{{ checksum "package-lock.json" }}
-
-      - run:
-          name: Install dependencies
-          command: npm ci
-
-      - save_cache:
-          key: npm-deps-{{ checksum "package-lock.json" }}
-          paths:
-            - node_modules
-
-      - run:
-          name: Extract design tokens
-          command: |
-            npx @bernierllc/retrograde extract \
-              --mode balanced \
-              --no-interactive \
-              -o ./design-system/figma-tokens.json
-
-      - run:
-          name: Commit changes
-          command: |
-            git config user.name "Retrograde Bot"
-            git config user.email "bot@yourdomain.com"
-
-            if git diff --exit-code ./design-system/figma-tokens.json; then
-              echo "No changes to tokens"
-            else
-              git add ./design-system/figma-tokens.json
-              git commit -m "chore: update design tokens [skip ci]"
-              git push origin $CIRCLE_BRANCH
-            fi
-
-      - store_artifacts:
-          path: ./design-system/figma-tokens.json
-          destination: tokens
-
-workflows:
-  extract-on-change:
-    jobs:
-      - extract-tokens:
-          filters:
-            branches:
-              only:
-                - main
-                - develop
-```
-
-### CircleCI Environment Variables
-
-1. Go to **Project Settings** → **Environment Variables**
-2. Add `ANTHROPIC_API_KEY`
-
-## Pull Request Preview
-
-Get token changes previewed in PRs without committing:
-
-```yaml
-name: Preview Token Changes
-
-on:
-  pull_request:
-    paths:
-      - 'src/**/*.css'
-      - 'src/**/*.scss'
-      - 'src/theme/**'
-
-jobs:
-  preview-tokens:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v3
-
-      - uses: actions/setup-node@v3
-        with:
-          node-version: '18'
-
-      - run: npm ci
-
-      - name: Extract tokens
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          npx @bernierllc/retrograde extract \
-            --mode balanced \
-            --no-interactive \
-            -o ./figma-tokens.json
-
-      - name: Generate diff
-        run: |
-          git diff ./figma-tokens.json > token-changes.diff || true
-
-      - name: Comment on PR
-        uses: actions/github-script@v6
-        with:
-          script: |
-            const fs = require('fs');
-            const diff = fs.readFileSync('token-changes.diff', 'utf8');
-
-            if (diff.length === 0) {
-              await github.rest.issues.createComment({
-                issue_number: context.issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                body: '✅ No changes to design tokens'
-              });
-            } else {
-              await github.rest.issues.createComment({
-                issue_number: context.issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                body: `## Design Token Changes\n\n\`\`\`diff\n${diff.slice(0, 5000)}\n\`\`\``
-              });
-            }
-
-      - name: Upload preview
-        uses: actions/upload-artifact@v3
-        with:
-          name: token-preview
-          path: ./figma-tokens.json
-```
-
-## NPM Scripts Integration
-
-Add to your `package.json`:
+Add the scripts you actually want people to run by hand:
 
 ```json
 {
   "scripts": {
-    "tokens:extract": "retrograde extract --mode balanced --no-interactive",
-    "tokens:extract:quick": "retrograde extract --mode quick --no-interactive",
-    "tokens:extract:thorough": "retrograde extract --mode thorough --no-interactive",
-    "tokens:check": "retrograde extract --mode balanced --no-interactive && git diff --exit-code ./figma-tokens.json",
-    "precommit": "npm run tokens:extract",
-    "postinstall": "npm run tokens:extract"
+    "tokens:extract": "retrograde extract --mode balanced --no-interactive --output design-system/figma-tokens.json",
+    "tokens:check": "npm run tokens:extract && git diff --exit-code -- design-system/figma-tokens.json"
   }
 }
 ```
 
-## Husky Pre-commit Hook
+`tokens:check` is the same idea as the workflow, on your machine, and is the command to run when the drift check goes red.
 
-Automatically extract tokens before commits:
+Skip the pre-commit hook. A hook that makes a paid, multi-second AI request on every commit is a hook people uninstall.
 
-### Install Husky
+## Other CI providers
 
-```bash
-npm install --save-dev husky
-npx husky install
-```
+The workflow's logic is four steps — check the secret is present, extract to a fixed path, diff that one path, publish the diff — and ports directly. Keep the invariants:
 
-### Add Pre-commit Hook
-
-```bash
-npx husky add .husky/pre-commit "npm run tokens:extract"
-```
-
-### .husky/pre-commit
-
-```bash
-#!/bin/sh
-. "$(dirname "$0")/_/husky.sh"
-
-echo "Extracting design tokens..."
-npm run tokens:extract
-
-# Add generated file to commit
-git add ./design-system/figma-tokens.json
-```
-
-## Docker Integration
-
-### Dockerfile
-
-```dockerfile
-FROM node:18-alpine
-
-WORKDIR /app
-
-# Copy package files
-COPY package*.json ./
-
-# Install dependencies
-RUN npm ci
-
-# Copy source code
-COPY . .
-
-# Run extraction
-ENV ANTHROPIC_API_KEY=""
-CMD ["npx", "@bernierllc/retrograde", "extract", "--mode", "balanced", "--no-interactive"]
-```
-
-### Usage
-
-```bash
-docker build -t retrograde .
-docker run -e ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" -v $(pwd):/app retrograde
-```
-
-## Best Practices
-
-### 1. Choose the Right Trigger
-
-- **Push to main**: Keep tokens in sync automatically
-- **Pull request**: Preview changes before merge
-- **Schedule**: Periodic updates for catch-up
-- **Manual**: On-demand extraction
-
-### 2. Manage API Costs
-
-```yaml
-# Only run on token file changes
-on:
-  push:
-    paths:
-      - 'src/theme/**'
-      - 'src/styles/**'
-```
-
-### 3. Handle Failures Gracefully
-
-```yaml
-- name: Extract tokens
-  continue-on-error: true
-  run: npx @bernierllc/retrograde extract --mode balanced --no-interactive
-
-- name: Notify on failure
-  if: failure()
-  uses: 8398a7/action-slack@v3
-  with:
-    status: ${{ job.status }}
-    text: 'Token extraction failed'
-```
-
-### 4. Version Control
-
-```yaml
-- name: Tag release
-  if: github.ref == 'refs/heads/main'
-  run: |
-    git tag "tokens-$(date +%Y%m%d-%H%M%S)"
-    git push --tags
-```
-
-### 5. Cache Dependencies
-
-```yaml
-- name: Cache node modules
-  uses: actions/cache@v3
-  with:
-    path: node_modules
-    key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
-```
-
-## Monitoring and Alerts
-
-### Slack Notification
-
-```yaml
-- name: Notify Slack
-  if: success()
-  uses: 8398a7/action-slack@v3
-  with:
-    status: custom
-    custom_payload: |
-      {
-        text: "✅ Design tokens updated successfully",
-        attachments: [{
-          color: 'good',
-          text: `Commit: ${{ github.sha }}\nAuthor: ${{ github.actor }}`
-        }]
-      }
-  env:
-    SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
-```
-
-### Discord Notification
-
-```yaml
-- name: Discord notification
-  uses: Ilshidur/action-discord@master
-  with:
-    args: 'Design tokens updated: ${{ github.event.head_commit.message }}'
-  env:
-    DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-```
-
-## Cost Management
-
-Track API usage by logging costs:
-
-```yaml
-- name: Log extraction cost
-  run: |
-    echo "Mode: balanced" >> token-extraction.log
-    echo "Files: $(find src -name '*.css' -o -name '*.scss' | wc -l)" >> token-extraction.log
-    echo "Date: $(date)" >> token-extraction.log
-
-    # Estimate cost (rough calculation)
-    FILES=$(find src -name '*.css' -o -name '*.scss' | wc -l)
-    COST=$(echo "scale=2; $FILES * 0.02" | bc)
-    echo "Estimated cost: \$$COST" >> token-extraction.log
-```
-
-## Troubleshooting CI/CD
-
-### Issue: API key not found
-
-**Solution**: Verify secrets are set correctly and accessible to workflow.
-
-```yaml
-- name: Debug secrets
-  run: |
-    if [ -z "$ANTHROPIC_API_KEY" ]; then
-      echo "ERROR: ANTHROPIC_API_KEY not set"
-      exit 1
-    fi
-```
-
-### Issue: Permission denied on push
-
-**Solution**: Use a personal access token with write permissions.
-
-```yaml
-- uses: actions/checkout@v3
-  with:
-    token: ${{ secrets.PAT_TOKEN }}
-```
-
-### Issue: Excessive runs
-
-**Solution**: Add `[skip ci]` to commit messages and use more specific path filters.
-
----
-
-For more examples and updates, see the [GitHub repository](https://github.com/bernierllc/retrograde).
+- Fixed output path, so diffs mean something.
+- Key from the provider's secret store, never a plain variable, never echoed.
+- No push to a protected branch.
+- Skip, don't fail, when the key is legitimately unavailable (forks, external contributors).

@@ -1,4 +1,4 @@
-import postcss, { Root, Declaration, Rule } from 'postcss';
+import postcss, { Declaration } from 'postcss';
 import postcssScss from 'postcss-scss';
 import * as fs from 'fs';
 import type { ExtractedToken, TokenSet, TokenType } from '../../types/tokens';
@@ -8,9 +8,33 @@ export class PostCSSParser {
    * Parse a single CSS/SCSS file and extract tokens
    */
   async parseFile(filePath: string): Promise<ExtractedToken[]> {
+    let content: string;
     try {
-      const content = await fs.promises.readFile(filePath, 'utf-8');
-      const isSCSS = filePath.endsWith('.scss') || filePath.endsWith('.sass');
+      content = await fs.promises.readFile(filePath, 'utf-8');
+    } catch (error: any) {
+      if (error.code === 'ENOENT') {
+        throw new Error(`File not found: ${filePath}\nPlease verify the file path is correct.`);
+      }
+      throw error;
+    }
+
+    return this.parseContent(content, filePath);
+  }
+
+  /**
+   * Parse CSS/SCSS text that is already in memory.
+   *
+   * `filePath` is only used for reporting and to pick the syntax; pass `scss`
+   * explicitly for embedded blocks whose language is not in the file name
+   * (a Vue `<style lang="scss">`, for instance).
+   */
+  parseContent(
+    content: string,
+    filePath: string,
+    options: { scss?: boolean } = {}
+  ): ExtractedToken[] {
+    try {
+      const isSCSS = options.scss ?? filePath.endsWith('.scss');
 
       // Parse with appropriate syntax
       const root = isSCSS
@@ -51,9 +75,6 @@ export class PostCSSParser {
 
       return tokens;
     } catch (error: any) {
-      if (error.code === 'ENOENT') {
-        throw new Error(`File not found: ${filePath}\nPlease verify the file path is correct.`);
-      }
       if (error.name === 'CssSyntaxError') {
         throw new Error(`CSS/SCSS syntax error in ${filePath} at line ${error.line}:\n` +
           `  ${error.reason}\n\n` +

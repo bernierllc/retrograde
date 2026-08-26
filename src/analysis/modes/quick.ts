@@ -23,11 +23,18 @@ export class QuickMode {
   private aiProvider: AIProvider;
   private postCSSParser: Parser;
   private babelParser: Parser;
+  private vueParser?: Parser;
 
-  constructor(aiProvider: AIProvider, postCSSParser: Parser, babelParser: Parser) {
+  constructor(
+    aiProvider: AIProvider,
+    postCSSParser: Parser,
+    babelParser: Parser,
+    vueParser?: Parser
+  ) {
     this.aiProvider = aiProvider;
     this.postCSSParser = postCSSParser;
     this.babelParser = babelParser;
+    this.vueParser = vueParser;
   }
 
   /**
@@ -35,10 +42,16 @@ export class QuickMode {
    *
    * @param cssFiles - Array of CSS/SCSS file paths
    * @param jsFiles - Array of JS/TS file paths
+   * @param vueFiles - Array of single-file-component paths (needs a vueParser)
    * @returns TokenSet with refined tokens and metadata
    */
-  async extract(cssFiles: string[], jsFiles: string[]): Promise<TokenSet> {
-    const totalFiles = cssFiles.length + jsFiles.length;
+  async extract(
+    cssFiles: string[],
+    jsFiles: string[],
+    vueFiles: string[] = []
+  ): Promise<TokenSet> {
+    const parseable = this.vueParser ? vueFiles : [];
+    const totalFiles = cssFiles.length + jsFiles.length + parseable.length;
 
     // Handle empty input
     if (totalFiles === 0) {
@@ -59,7 +72,10 @@ export class QuickMode {
     const jsTokens = await this.parseFiles(jsFiles, this.babelParser);
 
     // Step 3: Combine all tokens
-    const rawTokens = [...cssTokens, ...jsTokens];
+    const vueTokens = this.vueParser
+      ? await this.parseFiles(parseable, this.vueParser)
+      : [];
+    const rawTokens = [...cssTokens, ...jsTokens, ...vueTokens];
 
     // Handle no tokens found
     if (rawTokens.length === 0) {

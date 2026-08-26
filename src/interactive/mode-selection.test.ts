@@ -23,7 +23,7 @@ jest.mock('chalk', () => ({
 
 import { promptModeSelection } from './mode-selection';
 import inquirer from 'inquirer';
-import type { DiscoveryResult, ModeRecommendation, AnalysisMode } from '../types/config';
+import type { DiscoveryResult, ModeRecommendation } from '../types/config';
 
 describe('promptModeSelection', () => {
   const mockDiscovery: DiscoveryResult = {

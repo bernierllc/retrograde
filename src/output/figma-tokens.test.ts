@@ -1,5 +1,5 @@
 import { FigmaTokensGenerator } from './figma-tokens';
-import type { TokenSet, ExtractedToken } from '../types/tokens';
+import type { TokenSet } from '../types/tokens';
 import { validateFigmaTokensJSON } from '../types/figma-tokens';
 
 describe('FigmaTokensGenerator', () => {

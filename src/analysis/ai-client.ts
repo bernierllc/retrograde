@@ -11,6 +11,8 @@ export interface ProviderOptions {
   model?: string;
   maxTokens?: number;
   temperature?: number;
+  /** Base backoff delay in ms between retries. Set to 0 in tests - there is no real API to be kind to. */
+  retryBaseDelay?: number;
 }
 
 /**
@@ -26,6 +28,12 @@ export interface AIProvider {
   analyze(prompt: string, context: any): Promise<string>;
 }
 
+/** Defaults for the Anthropic provider. Exported so tests assert against one source. */
+export const ANTHROPIC_DEFAULTS = {
+  model: 'claude-3-7-sonnet-20250219',
+  maxTokens: 16384, // large enough for big JSONL responses
+} as const;
+
 /**
  * Anthropic (Claude) provider implementation
  */
@@ -34,14 +42,16 @@ export class AnthropicProvider implements AIProvider {
   private model: string;
   private maxTokens: number;
   private temperature: number;
+  private retryBaseDelay: number;
 
   constructor(apiKey: string, options: ProviderOptions = {}) {
     this.client = new Anthropic({
       apiKey,
     });
-    this.model = options.model || 'claude-3-7-sonnet-20250219';
-    this.maxTokens = options.maxTokens || 16384; // Increased for large JSON responses
+    this.model = options.model || ANTHROPIC_DEFAULTS.model;
+    this.maxTokens = options.maxTokens || ANTHROPIC_DEFAULTS.maxTokens;
     this.temperature = options.temperature || 0.7;
+    this.retryBaseDelay = options.retryBaseDelay ?? 1000;
   }
 
   async analyze(prompt: string, context: any): Promise<string> {
@@ -102,7 +112,7 @@ export class AnthropicProvider implements AIProvider {
   private async retryWithBackoff<T>(
     fn: () => Promise<T>,
     maxRetries: number = 3,
-    baseDelay: number = 1000
+    baseDelay: number = this.retryBaseDelay
   ): Promise<T> {
     let lastError: Error | undefined;
 
@@ -131,7 +141,7 @@ export class AnthropicProvider implements AIProvider {
           ? baseDelay * Math.pow(2, attempt) * 2 // Longer delay for rate limits
           : baseDelay * Math.pow(2, attempt - 1); // Exponential backoff
 
-        await this.sleep(delay);
+        if (delay > 0) await this.sleep(delay);
       }
     }
 
@@ -151,6 +161,7 @@ export class OpenAIProvider implements AIProvider {
   private model: string;
   private maxTokens: number;
   private temperature: number;
+  private retryBaseDelay: number;
 
   constructor(apiKey: string, options: ProviderOptions = {}) {
     this.client = new OpenAI({
@@ -159,6 +170,7 @@ export class OpenAIProvider implements AIProvider {
     this.model = options.model || 'gpt-4-turbo-preview';
     this.maxTokens = options.maxTokens || 8192;
     this.temperature = options.temperature || 0.7;
+    this.retryBaseDelay = options.retryBaseDelay ?? 1000;
   }
 
   async analyze(prompt: string, context: any): Promise<string> {
@@ -219,7 +231,7 @@ export class OpenAIProvider implements AIProvider {
   private async retryWithBackoff<T>(
     fn: () => Promise<T>,
     maxRetries: number = 3,
-    baseDelay: number = 1000
+    baseDelay: number = this.retryBaseDelay
   ): Promise<T> {
     let lastError: Error | undefined;
 
@@ -242,7 +254,7 @@ export class OpenAIProvider implements AIProvider {
           ? baseDelay * Math.pow(2, attempt) * 2 // Longer delay for rate limits
           : baseDelay * Math.pow(2, attempt - 1); // Exponential backoff
 
-        await this.sleep(delay);
+        if (delay > 0) await this.sleep(delay);
       }
     }
 

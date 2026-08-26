@@ -200,14 +200,14 @@ class MockThoroughAIProvider implements AIProvider {
     const aliases: any[] = [];
 
     // Collect all core tokens
-    for (const [category, categoryTokens] of Object.entries(pass3Result.groups.core || {})) {
+    for (const categoryTokens of Object.values(pass3Result.groups.core || {})) {
       for (const token of categoryTokens as any[]) {
         tokens.push(token);
       }
     }
 
     // Create aliases for semantic tokens
-    for (const [category, categoryTokens] of Object.entries(pass3Result.groups.semantic || {})) {
+    for (const categoryTokens of Object.values(pass3Result.groups.semantic || {})) {
       for (const token of categoryTokens as any[]) {
         // Find matching core token
         const coreToken = tokens.find(
@@ -305,7 +305,7 @@ class MockThoroughAIProvider implements AIProvider {
     return categoryMap[type] || type;
   }
 
-  private generateSemanticName(originalName: string, value: string): string {
+  private generateSemanticName(originalName: string, _value: string): string {
     return originalName.replace(/[-_]/g, '.');
   }
 
@@ -342,7 +342,7 @@ describe('Thorough Mode Integration Test', () => {
 
   beforeEach(() => {
     mockAIProvider = new MockThoroughAIProvider();
-    thoroughMode = new ThoroughMode(mockAIProvider);
+    thoroughMode = new ThoroughMode(mockAIProvider, 0);
     figmaTokensGenerator = new FigmaTokensGenerator();
   });
 
@@ -497,8 +497,11 @@ describe('Thorough Mode Integration Test', () => {
         return typeof t.value === 'string' && t.value.startsWith('{') && t.value.endsWith('}');
       });
 
-      // May or may not have aliases depending on token patterns
-      expect(result.tokens).toBeDefined();
+      // Aliases are optional, but any alias must point at a token that exists.
+      const names = new Set(result.tokens.map((t) => t.name));
+      for (const alias of aliasTokens) {
+        expect(names).toContain(String(alias.value).slice(1, -1));
+      }
     });
 
     it('should create semantic hierarchy', async () => {
@@ -537,8 +540,11 @@ describe('Thorough Mode Integration Test', () => {
         return typeof t.value === 'string' && t.value.startsWith('{');
       });
 
-      // Just verify JSON is valid
-      expect(figmaJSON).toBeDefined();
+      // Any alias must survive into the Figma output rather than being flattened.
+      const serialized = JSON.stringify(figmaJSON);
+      for (const alias of aliasTokens) {
+        expect(serialized).toContain(String(alias.value));
+      }
     });
   });
 
