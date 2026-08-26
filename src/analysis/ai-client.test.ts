@@ -13,7 +13,7 @@ jest.mock('openai', () => {
   }));
 });
 
-import { AIProvider, AnthropicProvider, OpenAIProvider, createProvider } from './ai-client';
+import { AnthropicProvider, OpenAIProvider, createProvider, ANTHROPIC_DEFAULTS } from './ai-client';
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 
@@ -38,7 +38,7 @@ describe('AIProvider Interface', () => {
           } as any)
       );
 
-      provider = new AnthropicProvider('test-api-key');
+      provider = new AnthropicProvider('test-api-key', { retryBaseDelay: 0 });
     });
 
     test('should initialize with API key', () => {
@@ -63,8 +63,8 @@ describe('AIProvider Interface', () => {
 
       expect(result).toBe('Analysis result');
       expect(mockCreate).toHaveBeenCalledWith({
-        model: 'claude-3-5-sonnet-20241022',
-        max_tokens: 8192,
+        model: ANTHROPIC_DEFAULTS.model,
+        max_tokens: ANTHROPIC_DEFAULTS.maxTokens,
         messages: [
           {
             role: 'user',
@@ -233,7 +233,7 @@ describe('AIProvider Interface', () => {
           } as any)
       );
 
-      provider = new OpenAIProvider('test-openai-key');
+      provider = new OpenAIProvider('test-openai-key', { retryBaseDelay: 0 });
     });
 
     test('should initialize with API key', () => {
@@ -432,7 +432,7 @@ describe('AIProvider Interface', () => {
           } as any)
       );
 
-      provider = new AnthropicProvider('test-api-key');
+      provider = new AnthropicProvider('test-api-key', { retryBaseDelay: 0 });
     });
 
     test('should handle rate limit errors with longer delay', async () => {

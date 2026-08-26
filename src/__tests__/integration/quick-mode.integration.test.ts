@@ -5,7 +5,7 @@ import { FigmaTokensGenerator } from '../../output/figma-tokens';
 import { validateFigmaTokensJSON } from '../../types/figma-tokens';
 import path from 'path';
 import type { AIProvider } from '../../analysis/ai-client';
-import type { ExtractedToken, TokenSet } from '../../types/tokens';
+import type { ExtractedToken } from '../../types/tokens';
 
 /**
  * Mock AI Provider for deterministic testing

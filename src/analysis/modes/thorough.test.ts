@@ -13,7 +13,7 @@ class MockAIProvider implements AIProvider {
     this.responses = responses;
   }
 
-  async analyze(prompt: string, context: any): Promise<string> {
+  async analyze(_prompt: string, _context: any): Promise<string> {
     if (this.callCount >= this.responses.length) {
       throw new Error('No more mock responses available');
     }
@@ -96,7 +96,7 @@ describe('ThoroughMode', () => {
         pass4Response,
       ]);
 
-      const mode = new ThoroughMode(mockProvider);
+      const mode = new ThoroughMode(mockProvider, 0);
       const files = ['/test/colors.scss', '/test/spacing.scss'];
 
       const result = await mode.extract(files);
@@ -116,7 +116,7 @@ describe('ThoroughMode', () => {
 
     it('should handle empty file list', async () => {
       const mockProvider = new MockAIProvider([]);
-      const mode = new ThoroughMode(mockProvider);
+      const mode = new ThoroughMode(mockProvider, 0);
 
       const result = await mode.extract([]);
 
@@ -165,7 +165,7 @@ describe('ThoroughMode', () => {
         pass4Response,
       ]);
 
-      const mode = new ThoroughMode(mockProvider);
+      const mode = new ThoroughMode(mockProvider, 0);
       const progressUpdates: string[] = [];
 
       const result = await mode.extract(['/test/test.scss'], (progress: string) => {
@@ -209,8 +209,8 @@ describe('ThoroughMode', () => {
         pass4Response,
       ]);
 
-      const mode = new ThoroughMode(mockProvider);
-      const result = await mode.extract(['/test/file1.scss', '/test/file2.scss']);
+      const mode = new ThoroughMode(mockProvider, 0);
+      await mode.extract(['/test/file1.scss', '/test/file2.scss']);
 
       expect(mockProvider.getCallCount()).toBe(4);
     });
@@ -273,7 +273,7 @@ describe('ThoroughMode', () => {
         pass4Response,
       ]);
 
-      const mode = new ThoroughMode(mockProvider);
+      const mode = new ThoroughMode(mockProvider, 0);
       const result = await mode.extract(['/test/theme.ts']);
 
       expect(result.tokens.length).toBeGreaterThan(0);
@@ -324,7 +324,7 @@ describe('ThoroughMode', () => {
         pass4Response,
       ]);
 
-      const mode = new ThoroughMode(mockProvider);
+      const mode = new ThoroughMode(mockProvider, 0);
       await mode.extract(['/test/file1.scss', '/test/file2.scss']);
 
       expect(mockProvider.getCallCount()).toBe(4);
@@ -376,7 +376,7 @@ describe('ThoroughMode', () => {
         pass4Response,
       ]);
 
-      const mode = new ThoroughMode(mockProvider);
+      const mode = new ThoroughMode(mockProvider, 0);
       await mode.extract(['/test/tokens.scss']);
 
       expect(mockProvider.getCallCount()).toBe(4);
@@ -437,7 +437,7 @@ describe('ThoroughMode', () => {
         pass4Response,
       ]);
 
-      const mode = new ThoroughMode(mockProvider);
+      const mode = new ThoroughMode(mockProvider, 0);
       const result = await mode.extract(['/test/tokens.scss']);
 
       // Should have both base token and alias
@@ -471,7 +471,7 @@ describe('ThoroughMode', () => {
         pass4Response,
       ]);
 
-      const mode = new ThoroughMode(mockProvider);
+      const mode = new ThoroughMode(mockProvider, 0);
       const result = await mode.extract(['/test/test.scss']);
 
       const primaryToken = result.tokens.find((t: ExtractedToken) => t.name === 'colors.primary');
@@ -483,7 +483,7 @@ describe('ThoroughMode', () => {
   describe('Error handling', () => {
     it('should handle malformed JSON in pass 1', async () => {
       const mockProvider = new MockAIProvider(['invalid json']);
-      const mode = new ThoroughMode(mockProvider);
+      const mode = new ThoroughMode(mockProvider, 0);
 
       await expect(mode.extract(['/test/file.scss'])).rejects.toThrow();
     });
@@ -491,7 +491,7 @@ describe('ThoroughMode', () => {
     it('should handle missing tokens array in response', async () => {
       const pass1Response = JSON.stringify({ files: [] });
       const mockProvider = new MockAIProvider([pass1Response]);
-      const mode = new ThoroughMode(mockProvider);
+      const mode = new ThoroughMode(mockProvider, 0);
 
       const result = await mode.extract(['/test/file.scss']);
 
@@ -504,7 +504,7 @@ describe('ThoroughMode', () => {
         analyze: jest.fn().mockRejectedValue(new Error('API Error')),
       };
 
-      const mode = new ThoroughMode(mockProvider);
+      const mode = new ThoroughMode(mockProvider, 0);
 
       await expect(mode.extract(['/test/file.scss'])).rejects.toThrow('API Error');
     });
@@ -568,7 +568,7 @@ describe('ThoroughMode', () => {
         pass4Response,
       ]);
 
-      const mode = new ThoroughMode(mockProvider);
+      const mode = new ThoroughMode(mockProvider, 0);
       const result = await mode.extract(['/test/colors.scss']);
 
       // Verify final TokenSet structure

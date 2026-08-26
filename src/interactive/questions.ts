@@ -68,7 +68,7 @@ function detectDuplicateValues(tokens: ExtractedToken[]): Ambiguity[] {
     if (group.length > 1) {
       const uniqueNames = new Set(group.map(t => t.name));
       if (uniqueNames.size > 1) {
-        const [type, value] = key.split(':');
+        const [, value] = key.split(':');
         ambiguities.push({
           type: 'duplicate-value',
           value: value,
@@ -90,7 +90,6 @@ function detectSimilarColors(tokens: ExtractedToken[]): Ambiguity[] {
   const colorTokens = tokens.filter(t => t.type === 'color');
 
   // Group colors by similarity
-  const groups: ExtractedToken[][] = [];
   const processed = new Set<number>();
 
   for (let i = 0; i < colorTokens.length; i++) {

@@ -1,5 +1,5 @@
 import { ReportGenerator } from './report';
-import type { TokenSet, ExtractedToken } from '../types/tokens';
+import type { TokenSet } from '../types/tokens';
 
 describe('ReportGenerator', () => {
   const sampleTokenSet: TokenSet = {

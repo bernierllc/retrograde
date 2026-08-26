@@ -1,4 +1,4 @@
-import postcss, { Root, Declaration, Rule } from 'postcss';
+import postcss, { Declaration } from 'postcss';
 import postcssScss from 'postcss-scss';
 import * as fs from 'fs';
 import type { ExtractedToken, TokenSet, TokenType } from '../../types/tokens';

@@ -77,10 +77,12 @@ interface Pass4Result {
  */
 export class ThoroughMode {
   private aiProvider: AIProvider;
-  private readonly DELAY_BETWEEN_PASSES = 3000; // 3 seconds delay between passes
+  private readonly DELAY_BETWEEN_PASSES: number;
 
-  constructor(aiProvider: AIProvider) {
+  constructor(aiProvider: AIProvider, delayBetweenPasses = 3000) {
     this.aiProvider = aiProvider;
+    // 3s between passes avoids provider rate limits; pass 0 when the provider is a stub.
+    this.DELAY_BETWEEN_PASSES = delayBetweenPasses;
   }
 
   /**
@@ -122,21 +124,21 @@ export class ThoroughMode {
     }
 
     // Delay between passes to avoid rate limits
-    await this.sleep(this.DELAY_BETWEEN_PASSES);
+    if (this.DELAY_BETWEEN_PASSES > 0) await this.sleep(this.DELAY_BETWEEN_PASSES);
 
     // Pass 2: Pattern detection
     onProgress?.('Pass 2: Pattern detection');
     const pass2Result = await this.executePass2(pass1Result);
 
     // Delay between passes
-    await this.sleep(this.DELAY_BETWEEN_PASSES);
+    if (this.DELAY_BETWEEN_PASSES > 0) await this.sleep(this.DELAY_BETWEEN_PASSES);
 
     // Pass 3: Semantic grouping
     onProgress?.('Pass 3: Semantic grouping');
     const pass3Result = await this.executePass3(pass1Result, pass2Result);
 
     // Delay between passes
-    await this.sleep(this.DELAY_BETWEEN_PASSES);
+    if (this.DELAY_BETWEEN_PASSES > 0) await this.sleep(this.DELAY_BETWEEN_PASSES);
 
     // Pass 4: Alias detection
     onProgress?.('Pass 4: Alias detection');

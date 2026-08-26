@@ -1,10 +1,12 @@
-import * as fs from 'fs';
+import * as fs from 'fs/promises';
 import * as path from 'path';
-import { exec } from 'child_process';
-import { promisify } from 'util';
 import type { ExtractedToken } from '../types/tokens';
 
-const execAsync = promisify(exec);
+/** Files we search for token usage. */
+const SEARCHABLE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.css', '.scss'];
+
+/** Directories never worth walking. */
+const SKIPPED_DIRS = new Set(['node_modules', '.next', 'dist', '.git']);
 
 /**
  * Location where a token was found
@@ -169,12 +171,12 @@ async function findUndefinedTokens(
         });
       }
 
-      const undefined = undefinedMap.get(normalizedName)!;
-      undefined.usageCount++;
-      undefined.locations.push({
+      const entry = undefinedMap.get(normalizedName)!;
+      entry.usageCount++;
+      entry.locations.push({
         file: ref.file,
         line: ref.line || 0,
-        context: '', // Will be filled by grep
+        context: '', // Refined by findTokenLocations below.
       });
     }
   }
@@ -239,7 +241,7 @@ function findNamingInconsistencies(
   }
 
   // Find groups with multiple naming variations
-  for (const [normalized, group] of tokensByNormalizedName) {
+  for (const group of tokensByNormalizedName.values()) {
     if (group.length > 1) {
       const uniqueNames = [...new Set(group.map((t) => t.name))];
       if (uniqueNames.length > 1) {
@@ -256,41 +258,70 @@ function findNamingInconsistencies(
 }
 
 /**
- * Use grep to find actual locations of a token in the codebase
+ * Find every source file under projectPath worth searching.
+ *
+ * Node walk rather than a shell `grep`: token names are untrusted text and must
+ * never become executable shell input, and this works the same on Windows.
+ */
+async function collectSourceFiles(dir: string): Promise<string[]> {
+  const files: string[] = [];
+
+  let entries;
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true });
+  } catch {
+    return files; // Unreadable directory - nothing to search here.
+  }
+
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (SKIPPED_DIRS.has(entry.name)) continue;
+      files.push(...(await collectSourceFiles(full)));
+    } else if (SEARCHABLE_EXTENSIONS.includes(path.extname(entry.name))) {
+      files.push(full);
+    }
+  }
+
+  return files;
+}
+
+/**
+ * Find actual locations of a token in the codebase.
  */
 async function findTokenLocations(
   undefinedToken: UndefinedToken,
   projectPath: string
 ): Promise<void> {
-  try {
-    // Escape special characters for grep
-    const escapedToken = undefinedToken.token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const needle = undefinedToken.token;
+  const matches: TokenLocation[] = [];
 
-    const { stdout } = await execAsync(
-      `grep -rn "${escapedToken}" "${projectPath}" --include="*.ts" --include="*.tsx" --include="*.js" --include="*.jsx" --include="*.css" --include="*.scss" --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=dist 2>/dev/null || true`
-    );
+  for (const file of await collectSourceFiles(projectPath)) {
+    let content: string;
+    try {
+      content = await fs.readFile(file, 'utf-8');
+    } catch {
+      continue; // Unreadable file - skip it, keep searching the rest.
+    }
 
-    const lines = stdout.trim().split('\n').filter((line) => line);
-    undefinedToken.locations = lines.slice(0, 10).map((line) => {
-      const match = line.match(/^(.+?):(\d+):(.+)$/);
-      if (match) {
-        return {
-          file: path.relative(projectPath, match[1]),
-          line: parseInt(match[2], 10),
-          context: match[3].trim(),
-        };
+    if (!content.includes(needle)) continue;
+
+    const lines = content.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].includes(needle)) {
+        matches.push({
+          file: path.relative(projectPath, file),
+          line: i + 1,
+          context: lines[i].trim(),
+        });
       }
-      return {
-        file: '',
-        line: 0,
-        context: line,
-      };
-    });
+    }
+  }
 
-    undefinedToken.usageCount = lines.length;
-  } catch (error) {
-    // Grep failed, keep existing location info
-    console.warn(`Failed to grep for ${undefinedToken.token}`);
+  // Only overwrite the reference-derived locations when we actually found some.
+  if (matches.length > 0) {
+    undefinedToken.locations = matches.slice(0, 10);
+    undefinedToken.usageCount = matches.length;
   }
 }
 

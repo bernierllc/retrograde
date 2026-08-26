@@ -1,5 +1,5 @@
-import { CleanupTaskGenerator, CleanupTasks, TaskPriority } from './cleanup';
-import { AuditResult, AuditIssue } from './audit';
+import { CleanupTaskGenerator } from './cleanup';
+import { AuditResult } from './audit';
 
 describe('CleanupTaskGenerator', () => {
   const mockAuditResult: AuditResult = {
@@ -165,8 +165,8 @@ describe('CleanupTaskGenerator', () => {
       const markdown = generator.generateMarkdown();
 
       // Check for proper indentation of file references
-      expect(markdown).toMatch(/  File: /);
-      expect(markdown).toMatch(/  Fix: /);
+      expect(markdown).toMatch(/ {2}File: /);
+      expect(markdown).toMatch(/ {2}Fix: /);
     });
   });
 

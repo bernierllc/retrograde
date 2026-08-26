@@ -1,5 +1,4 @@
 import { PostCSSParser } from './postcss-parser';
-import type { ExtractedToken, TokenSet } from '../../types/tokens';
 import * as path from 'path';
 import * as fs from 'fs';
 

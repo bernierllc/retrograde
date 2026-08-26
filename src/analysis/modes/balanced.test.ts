@@ -1,6 +1,5 @@
 import { BalancedMode } from './balanced';
 import type { AIProvider } from '../ai-client';
-import type { ExtractedToken, TokenSet } from '../../types/tokens';
 import * as fs from 'fs';
 
 // Mock AI provider
@@ -18,13 +17,20 @@ jest.mock('fs', () => ({
 
 const mockReadFile = fs.promises.readFile as jest.MockedFunction<typeof fs.promises.readFile>;
 
+// BalancedMode parses JSONL (one token per line). Keeps the mocks readable.
+const jsonl = (payload: { tokens: unknown[] }): string =>
+  payload.tokens.map((t) => JSON.stringify(t)).join('\n');
+
+// No real 2s inter-batch sleep in tests - the provider is mocked, there is nothing to rate-limit.
+const newMode = () => new BalancedMode(mockAIProvider, 0);
+
 describe('BalancedMode', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   describe('File Batching', () => {
-    test('should batch files into reasonable sizes (~50 files per batch)', async () => {
+    test('should batch files into BATCH_SIZE (10) chunks', async () => {
       const files: string[] = [];
       for (let i = 1; i <= 120; i++) {
         files.push(`/project/src/file${i}.css`);
@@ -32,16 +38,16 @@ describe('BalancedMode', () => {
 
       mockReadFile.mockResolvedValue('/* CSS content */');
       (mockAIProvider.analyze as jest.Mock).mockResolvedValue(
-        JSON.stringify({
+        jsonl({
           tokens: [],
         })
       );
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       await balancedMode.extract(files);
 
-      // Should process in multiple batches (120 files / ~50 = 3 batches)
-      expect(mockAIProvider.analyze).toHaveBeenCalledTimes(3);
+      // 120 files / BATCH_SIZE 10 = 12 batches
+      expect(mockAIProvider.analyze).toHaveBeenCalledTimes(12);
     });
 
     test('should handle single batch for small file counts', async () => {
@@ -49,7 +55,7 @@ describe('BalancedMode', () => {
 
       mockReadFile.mockResolvedValue('$primary: #0ea5e9;');
       (mockAIProvider.analyze as jest.Mock).mockResolvedValue(
-        JSON.stringify({
+        jsonl({
           tokens: [
             {
               name: 'colors.primary',
@@ -62,7 +68,7 @@ describe('BalancedMode', () => {
         })
       );
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       await balancedMode.extract(files);
 
       // Should process in single batch
@@ -75,12 +81,12 @@ describe('BalancedMode', () => {
       mockReadFile.mockResolvedValueOnce('$primary: #0ea5e9;');
       mockReadFile.mockResolvedValueOnce('export const colors = { primary: "#0ea5e9" };');
       (mockAIProvider.analyze as jest.Mock).mockResolvedValue(
-        JSON.stringify({
+        jsonl({
           tokens: [],
         })
       );
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       await balancedMode.extract(files);
 
       expect(mockReadFile).toHaveBeenCalledWith('/project/src/colors.css', 'utf-8');
@@ -94,7 +100,7 @@ describe('BalancedMode', () => {
 
       mockReadFile.mockResolvedValue(':root { --primary: #0ea5e9; }');
       (mockAIProvider.analyze as jest.Mock).mockResolvedValue(
-        JSON.stringify({
+        jsonl({
           tokens: [
             {
               name: 'colors.primary',
@@ -107,7 +113,7 @@ describe('BalancedMode', () => {
         })
       );
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       await balancedMode.extract(files);
 
       expect(mockAIProvider.analyze).toHaveBeenCalledTimes(1);
@@ -131,12 +137,12 @@ describe('BalancedMode', () => {
 
       mockReadFile.mockResolvedValue('const theme = { colors: { primary: "#0ea5e9" } };');
       (mockAIProvider.analyze as jest.Mock).mockResolvedValue(
-        JSON.stringify({
+        jsonl({
           tokens: [],
         })
       );
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       await balancedMode.extract(files);
 
       const [prompt] = (mockAIProvider.analyze as jest.Mock).mock.calls[0];
@@ -162,7 +168,7 @@ describe('BalancedMode', () => {
 
       mockReadFile.mockResolvedValue(cssContent);
       (mockAIProvider.analyze as jest.Mock).mockResolvedValue(
-        JSON.stringify({
+        jsonl({
           tokens: [
             { name: 'colors.primary', value: '#0ea5e9', type: 'color', file: files[0], line: 3 },
             { name: 'spacing.md', value: '16px', type: 'spacing', file: files[0], line: 4 },
@@ -171,7 +177,7 @@ describe('BalancedMode', () => {
         })
       );
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       const result = await balancedMode.extract(files);
 
       expect(result.tokens).toHaveLength(3);
@@ -190,7 +196,7 @@ $spacing-base: 8px;
 
       mockReadFile.mockResolvedValue(scssContent);
       (mockAIProvider.analyze as jest.Mock).mockResolvedValue(
-        JSON.stringify({
+        jsonl({
           tokens: [
             { name: 'colors.primary', value: '#0ea5e9', type: 'color', file: files[0], line: 2 },
             { name: 'colors.secondary', value: '#f59e0b', type: 'color', file: files[0], line: 3 },
@@ -199,7 +205,7 @@ $spacing-base: 8px;
         })
       );
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       const result = await balancedMode.extract(files);
 
       expect(result.tokens).toHaveLength(3);
@@ -223,7 +229,7 @@ const theme = {
 
       mockReadFile.mockResolvedValue(themeContent);
       (mockAIProvider.analyze as jest.Mock).mockResolvedValue(
-        JSON.stringify({
+        jsonl({
           tokens: [
             { name: 'colors.primary', value: '#0ea5e9', type: 'color', file: files[0], line: 4 },
             { name: 'colors.secondary', value: '#f59e0b', type: 'color', file: files[0], line: 5 },
@@ -234,7 +240,7 @@ const theme = {
         })
       );
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       const result = await balancedMode.extract(files);
 
       expect(result.tokens).toHaveLength(5);
@@ -254,7 +260,7 @@ const Button = styled.button\`
 
       mockReadFile.mockResolvedValue(jsContent);
       (mockAIProvider.analyze as jest.Mock).mockResolvedValue(
-        JSON.stringify({
+        jsonl({
           tokens: [
             { name: 'colors.primary', value: '#0ea5e9', type: 'color', file: files[0], line: 5 },
             { name: 'spacing.md', value: '16px', type: 'spacing', file: files[0], line: 6 },
@@ -263,7 +269,7 @@ const Button = styled.button\`
         })
       );
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       const result = await balancedMode.extract(files);
 
       expect(result.tokens).toHaveLength(3);
@@ -293,9 +299,9 @@ const Button = styled.button\`
           },
         ],
       };
-      (mockAIProvider.analyze as jest.Mock).mockResolvedValue(JSON.stringify(aiResponse));
+      (mockAIProvider.analyze as jest.Mock).mockResolvedValue(jsonl(aiResponse));
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       const result = await balancedMode.extract(files);
 
       expect(result.tokens).toHaveLength(2);
@@ -309,48 +315,46 @@ const Button = styled.button\`
       const files = ['/project/src/styles.css'];
 
       mockReadFile.mockResolvedValue('/* CSS */');
-      const aiResponse = `\`\`\`json
-{
-  "tokens": [
-    {
-      "name": "colors.primary",
-      "value": "#0ea5e9",
-      "type": "color",
-      "file": "/project/src/styles.css",
-      "line": 1
-    }
-  ]
-}
+      const aiResponse = `\`\`\`jsonl
+{"name":"colors.primary","value":"#0ea5e9","type":"color","file":"/project/src/styles.css","line":1}
 \`\`\``;
       (mockAIProvider.analyze as jest.Mock).mockResolvedValue(aiResponse);
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       const result = await balancedMode.extract(files);
 
       expect(result.tokens).toHaveLength(1);
       expect(result.tokens[0].name).toBe('colors.primary');
     });
 
-    test('should throw error for invalid JSON response', async () => {
+    test('should skip unparseable lines instead of failing the batch', async () => {
       const files = ['/project/src/styles.css'];
 
       mockReadFile.mockResolvedValue('/* CSS */');
-      (mockAIProvider.analyze as jest.Mock).mockResolvedValue('invalid json');
+      (mockAIProvider.analyze as jest.Mock).mockResolvedValue(
+        [
+          '{"name":"colors.primary","value":"#0ea5e9","type":"color","file":"a.css","line":1}',
+          'invalid json',
+          '{"name":"spacing.md","value":"16px","type":"spacing","file":"a.css","line":2}',
+        ].join('\n')
+      );
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const result = await newMode().extract(files);
 
-      await expect(balancedMode.extract(files)).rejects.toThrow();
+      // One bad line must not cost us the other tokens in the batch.
+      expect(result.tokens.map((t) => t.name)).toEqual(['colors.primary', 'spacing.md']);
     });
 
-    test('should throw error if tokens array is missing', async () => {
+    test('should yield no tokens when the response is entirely unparseable', async () => {
       const files = ['/project/src/styles.css'];
 
       mockReadFile.mockResolvedValue('/* CSS */');
-      (mockAIProvider.analyze as jest.Mock).mockResolvedValue(JSON.stringify({ data: [] }));
+      (mockAIProvider.analyze as jest.Mock).mockResolvedValue('not jsonl at all');
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const result = await newMode().extract(files);
 
-      await expect(balancedMode.extract(files)).rejects.toThrow('AI response missing tokens array');
+      expect(result.tokens).toEqual([]);
+      expect(result.metadata.fileCount).toBe(1);
     });
   });
 
@@ -360,14 +364,14 @@ const Button = styled.button\`
 
       mockReadFile.mockResolvedValue('/* content */');
       (mockAIProvider.analyze as jest.Mock).mockResolvedValue(
-        JSON.stringify({
+        jsonl({
           tokens: [
             { name: 'colors.primary', value: '#0ea5e9', type: 'color', file: files[0], line: 1 },
           ],
         })
       );
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       const result = await balancedMode.extract(files);
 
       expect(result.metadata).toBeDefined();
@@ -382,12 +386,12 @@ const Button = styled.button\`
 
       mockReadFile.mockResolvedValue('/* CSS */');
       (mockAIProvider.analyze as jest.Mock).mockResolvedValue(
-        JSON.stringify({
+        jsonl({
           tokens: [],
         })
       );
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       const result = await balancedMode.extract(files);
 
       const timestamp = new Date(result.metadata.extractedAt);
@@ -399,7 +403,7 @@ const Button = styled.button\`
     test('should handle empty file list', async () => {
       const files: string[] = [];
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       const result = await balancedMode.extract(files);
 
       expect(result.tokens).toEqual([]);
@@ -413,12 +417,12 @@ const Button = styled.button\`
 
       mockReadFile.mockResolvedValue('/* no tokens */');
       (mockAIProvider.analyze as jest.Mock).mockResolvedValue(
-        JSON.stringify({
+        jsonl({
           tokens: [],
         })
       );
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       const result = await balancedMode.extract(files);
 
       expect(result.tokens).toEqual([]);
@@ -432,7 +436,7 @@ const Button = styled.button\`
 
       mockReadFile.mockRejectedValue(new Error('ENOENT: no such file or directory'));
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
 
       await expect(balancedMode.extract(files)).rejects.toThrow('ENOENT');
     });
@@ -443,7 +447,7 @@ const Button = styled.button\`
       mockReadFile.mockResolvedValue('/* CSS */');
       (mockAIProvider.analyze as jest.Mock).mockRejectedValue(new Error('AI service unavailable'));
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
 
       await expect(balancedMode.extract(files)).rejects.toThrow('AI service unavailable');
     });
@@ -461,28 +465,29 @@ const Button = styled.button\`
       // Mock three different batch responses
       (mockAIProvider.analyze as jest.Mock)
         .mockResolvedValueOnce(
-          JSON.stringify({
+          jsonl({
             tokens: [
               { name: 'colors.red', value: '#ef4444', type: 'color', file: files[0], line: 1 },
             ],
           })
         )
         .mockResolvedValueOnce(
-          JSON.stringify({
+          jsonl({
             tokens: [
               { name: 'colors.blue', value: '#3b82f6', type: 'color', file: files[50], line: 1 },
             ],
           })
         )
         .mockResolvedValueOnce(
-          JSON.stringify({
+          jsonl({
             tokens: [
               { name: 'colors.green', value: '#10b981', type: 'color', file: files[100], line: 1 },
             ],
           })
-        );
+        )
+        .mockResolvedValue(jsonl({ tokens: [] }));
 
-      const balancedMode = new BalancedMode(mockAIProvider);
+      const balancedMode = newMode();
       const result = await balancedMode.extract(files);
 
       // Should combine tokens from all batches

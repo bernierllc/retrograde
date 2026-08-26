@@ -1,6 +1,6 @@
 import { QuickMode } from './quick';
 import type { AIProvider } from '../ai-client';
-import type { ExtractedToken, TokenSet } from '../../types/tokens';
+import type { ExtractedToken } from '../../types/tokens';
 
 // Mock parsers
 const mockPostCSSParser = {
@@ -146,11 +146,11 @@ describe('QuickMode', () => {
       );
 
       const quickMode = new QuickMode(mockAIProvider, mockPostCSSParser as any, mockBabelParser as any);
-      const result = await quickMode.extract(cssFiles, jsFiles);
+      await quickMode.extract(cssFiles, jsFiles);
 
       // AI should receive combined tokens
       expect(mockAIProvider.analyze).toHaveBeenCalledTimes(1);
-      const [prompt, context] = (mockAIProvider.analyze as jest.Mock).mock.calls[0];
+      const [, context] = (mockAIProvider.analyze as jest.Mock).mock.calls[0];
       expect(context.tokens).toHaveLength(2);
       expect(context.tokens).toEqual(expect.arrayContaining(cssTokens));
       expect(context.tokens).toEqual(expect.arrayContaining(jsTokens));
